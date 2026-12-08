@@ -448,6 +448,7 @@
           <div id="mapAriaLive" class="campaign-map-live-region" role="status" aria-live="polite" aria-atomic="true"></div>
 
           ${this._renderHeader(viewModel)}
+          ${this._renderJourneyObjective(viewModel, campaignState)}
 
           <!-- Tabpanel dinâmico estável: ID único com aria-labelledby apontando para a aba ativa -->
           <div id="campaign-map-region-panel"
@@ -473,6 +474,28 @@
       if (this.pendingAriaAnnouncement) {
         this._deliverPendingAriaAnnouncement();
       }
+    }
+
+    _renderJourneyObjective(viewModel, campaignState) {
+      if (this._travel || campaignState.pendingReward) return '';
+
+      const recommendation = viewModel.recommendedMaster;
+      const region = viewModel.regions.find(item => item.id === (recommendation?.regionId || 'region-endgame'));
+      if (!region || region.isLocked) return '';
+      const destination = recommendation
+        ? region.nodes.find(node => node.challengeId === recommendation.challengeId && node.canChallenge)
+        : region.nodes.find(node => ['SUPER', 'SHADOW'].includes(node.challengeKind) && node.canChallenge && !node.isHidden);
+      if (!destination) return '';
+
+      const showForest = viewModel.badgeCount === 0 && viewModel.activeRegionId === 'region-1'
+        && Wild?.getPointCaptureCount(campaignState.wild, 'region-1', 'r1-forest') < Wild?.getCaptureLimit(campaignState, 'region-1', 'r1-forest');
+      return `<section class="campaign-journey-objective" aria-label="Próximo objetivo">
+        <i class="fa-solid fa-compass" aria-hidden="true"></i>
+        <div><small>${viewModel.badgeCount === 0 ? 'Primeira insígnia' : 'Próximo desafio sugerido'}</small>
+          <strong>${destination.trainerName} <span>· ${destination.biomeLabel}</span></strong></div>
+        <button type="button" id="campaignJourneyDestination" data-journey-region="${region.id}" data-journey-node="${destination.nodeId}">Ver destino</button>
+        ${showForest ? '<div class="campaign-journey-objective__detour"><p>Na mata, você pode encontrar Pokémon de Planta e Inseto para recrutar.</p><button type="button" id="campaignJourneyForest">Explorar mata</button></div>' : ''}
+      </section>`;
     }
 
     _renderHeader(viewModel) {
@@ -893,7 +916,17 @@
         `;
       }).join('');
 
+      const wildConfig = Wild?.REGIONS?.[region.id];
+      const state = wildConfig && this.manager.getState();
+      const wildPoints = (wildConfig?.points || []).map(point => {
+        const count = Wild.getPointCaptureCount(state.wild, region.id, point.id);
+        const limit = Wild.getCaptureLimit(state, region.id, point.id);
+        const id = point.id === wildConfig.defaultPointId ? 'wildEncounterZone' : `wildEncounterZone-${point.id}`;
+        return `<button type="button" id="${id}" class="campaign-secondary campaign-wild-list__point"
+          ${count >= limit || state.pendingReward ? 'disabled' : ''}>${point.zoneLabel} <small>${count}/${limit} capturas</small></button>`;
+      }).join('');
       return `
+        ${wildPoints ? `<section class="campaign-wild-list" aria-label="Áreas de exploração">${wildPoints}</section>` : ''}
         <div class="campaign-list-view">
           ${cardsHtml}
         </div>
@@ -1187,6 +1220,16 @@
       document.removeEventListener('keydown', this._handleKeyDown);
       document.addEventListener('keydown', this._handleKeyDown);
 
+      const destination = this.container.querySelector('#campaignJourneyDestination');
+      if (destination) {
+        destination.onclick = () => {
+          if (this._travel) return;
+          const { journeyRegion, journeyNode } = destination.dataset;
+          if (journeyRegion !== this.activeRegionId && !this._switchRegion(journeyRegion)) return;
+          this.openNode(journeyNode, destination, 'journey');
+        };
+      }
+
       const mapBtn = this.container.querySelector('#viewModeMapBtn');
       const listBtn = this.container.querySelector('#viewModeListBtn');
       if (mapBtn) {
@@ -1375,11 +1418,10 @@
 
       const wildConfig = Wild?.REGIONS?.[activeRegion.id];
       for (const point of wildConfig?.points || []) {
-        const buttonId = point.id === wildConfig.defaultPointId
-          ? 'wildEncounterZone' : `wildEncounterZone-${point.id}`;
-        const wildZone = this.container.querySelector('#' + buttonId);
+        const buttonId = point.id === wildConfig.defaultPointId ? 'wildEncounterZone' : `wildEncounterZone-${point.id}`;
+        const wildZone = this.container.querySelector(`#${buttonId}`);
         if (!wildZone) continue;
-        wildZone.onclick = () => {
+        const explore = () => {
           if (this._travel || wildZone.disabled) return;
           const target = activeRegion.nodes.find(node => node.nodeId === point.zoneNodeId);
           if (!target) return;
@@ -1387,6 +1429,9 @@
             this._completeWildTravel({ node: target, pointId: point.id });
           }
         };
+        wildZone.onclick = explore;
+        const forest = point.id === 'r1-forest' && this.container.querySelector('#campaignJourneyForest');
+        if (forest) forest.onclick = explore;
       }
 
       this.container.querySelectorAll('[data-node-open]').forEach(btn => {
@@ -1699,7 +1744,9 @@
       if (this._isDestroyed || this.isDrawerOpen) return;
       if (!this.lastFocusedNodeId || !this.container) return;
       let target = null;
-      if (this.lastFocusedAction === 'list-details') {
+      if (this.lastFocusedAction === 'journey') {
+        target = this.container.querySelector('#campaignJourneyDestination');
+      } else if (this.lastFocusedAction === 'list-details') {
         target = this.container.querySelector(`[data-node-open="${this.lastFocusedNodeId}"]`);
       } else if (this.lastFocusedAction === 'list-challenge') {
         target = this.container.querySelector(`[data-node-challenge="${this.lastFocusedNodeId}"]`);

@@ -1881,7 +1881,8 @@ function switchAppTab(tabName) {
       campaignView.style.display = 'block';
       if (typeof window !== 'undefined' && window.campaignView) window.campaignView.render();
     }
-    if (typeof window !== 'undefined' && window.PBACampaign?.CampaignFullscreen?.shouldShowEntryPrompt?.()) {
+    if (typeof window !== 'undefined' && campaignView?.querySelector?.('.campaign-map-shell') &&
+        window.PBACampaign?.CampaignFullscreen?.shouldShowEntryPrompt?.()) {
       window.PBACampaign.CampaignFullscreen.showEntryPrompt();
     }
     if (typeof window !== 'undefined' && window.scrollTo) window.scrollTo({ top: 0, behavior: 'smooth' });

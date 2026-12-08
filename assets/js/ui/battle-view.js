@@ -403,8 +403,9 @@
       if (this.sessionController && typeof this.sessionController.returnToPreparation === 'function') this.sessionController.returnToPreparation();
     }
 
-    returnToCampaign() {
-      const meta = this.sessionController?.sessionOptions?.metadata;
+    returnToCampaign(retryMaster = false) {
+      const session = this.sessionController?.sessionOptions;
+      const meta = session?.metadata;
       this.resetArena();
       if (this.sessionController) this.sessionController.leaveBattle();
       if (meta?.mode === 'CAMPAIGN' && meta?.kind === 'WILD') {
@@ -421,6 +422,13 @@
         window.campaignView.pending = { kind: meta.kind, id: null };
         window.campaignView.facilityCategory = meta.facilityCategory;
         window.campaignView.pick = [];
+      }
+      const view = typeof window !== 'undefined' ? window.campaignView : null;
+      if (retryMaster && meta?.kind === 'MASTER' && view?.manager.canChallenge('MASTER', meta.id)) {
+        const available = new Set(view.manager.getRoster().filter(pokemon => !pokemon.collectionOnly).map(pokemon => pokemon.id));
+        view.pending = { kind: 'MASTER', id: meta.id };
+        view.pick = (session.playerTeamIds || []).filter(id => available.has(id));
+        view._activeMobileTab = 'team';
       }
       if (typeof window !== 'undefined' && window.switchAppTab) window.switchAppTab('campaign');
     }
@@ -1202,7 +1210,18 @@
       const isVictory = state === 'VICTORY';
       const campaignMeta = this.sessionController?.sessionOptions?.metadata;
       const campaignBattle = campaignMeta?.mode === 'CAMPAIGN';
-      const title = isVictory ? (campaignBattle && campaignMeta.kind === 'SUPER' ? 'SUPER TREINADOR DERROTADO!' : 'VITÓRIA!') : 'DERROTA!';
+      const campaign = this.campaignManager || (typeof window !== 'undefined' ? window.campaignManager : null);
+      const reward = campaignBattle ? campaign?.getState?.().pendingReward : null;
+      const master = campaignBattle && campaignMeta.kind === 'MASTER' ? campaign?.getMaster?.(campaignMeta.id) : null;
+      const earnedBadge = isVictory && master && reward?.kind === 'MASTER' && reward.challengeId === campaignMeta.id;
+      const retryMaster = !isVictory && Boolean(master);
+      const title = earnedBadge ? master.badgeName : isVictory ? (campaignBattle && campaignMeta.kind === 'SUPER' ? 'SUPER TREINADOR DERROTADO!' : 'VITÓRIA!') : 'DERROTA!';
+      let returnLabel = 'VOLTAR AO MAPA';
+      if (campaignBattle && ['LEAGUE', 'TOWER'].includes(campaignMeta.kind)) returnLabel = 'VOLTAR À LIGA / TORRE';
+      else if (earnedBadge) returnLabel = 'RECEBER INSÍGNIA';
+      else if (reward) returnLabel = 'ESCOLHER RECOMPENSA';
+      else if (campaignBattle && campaignMeta.kind === 'WILD') returnLabel = 'VOLTAR À EXPLORAÇÃO';
+      else if (campaignBattle && campaignMeta.kind === 'SHADOW' && isVictory) returnLabel = 'VER A CONCLUSÃO';
       const badgeClass = isVictory ? 'victory' : 'defeat';
       const icon = isVictory ? 'fa-trophy' : 'fa-heart-crack';
 
@@ -1217,13 +1236,16 @@
             </div>
             <div class="battle-result-badge ${badgeClass}">${title}</div>
             <p class="battle-panel-desc">
-              ${isVictory
+              ${earnedBadge ? `${master.trainerName} foi derrotado. A insígnia é sua, e um novo aliado pode entrar para o seu elenco.`
+                : retryMaster ? `Você pode mudar o líder ou ajustar o trio antes de enfrentar ${master.trainerName} de novo.`
+                : isVictory
                 ? 'Parabéns, Treinador! Sua equipe derrotou todos os Pokémon adversários com maestria técnica.'
                 : 'Sua equipe foi totalmente derrotada desta vez. Reveja sua estratégia de tipos e tente novamente!'}
             </p>
 
             <div class="battle-result-buttons-row">
-              ${campaignBattle ? `<button id="btnCampaignReturn" class="btn-battle-action-primary" onclick="if(window.battleView) window.battleView.returnToCampaign();"><i class="fa-solid fa-trophy"></i> ${['LEAGUE','TOWER'].includes(campaignMeta.kind)?'VOLTAR À LIGA / TORRE':isVictory ? 'ESCOLHER RECOMPENSA' : 'VOLTAR À CAMPANHA'}</button>` : `<button id="btnRematch" class="btn-battle-action-primary" onclick="if(window.battleSessionController) window.battleSessionController.rematch();"><i class="fa-solid fa-rotate-right"></i> Jogar Novamente</button><button id="btnBackToBattle" class="btn-battle-action-secondary" onclick="if(window.battleView) window.battleView.returnToPreparation();"><i class="fa-solid fa-arrow-left"></i> Voltar</button>`}
+              ${retryMaster ? '<button id="btnCampaignRetry" class="btn-battle-action-primary" onclick="window.battleView?.returnToCampaign(true);"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i> AJUSTAR TRIO E TENTAR DE NOVO</button>' : ''}
+              ${campaignBattle ? `<button id="btnCampaignReturn" class="btn-battle-action-${retryMaster ? 'secondary' : 'primary'}" onclick="if(window.battleView) window.battleView.returnToCampaign();"><i class="fa-solid ${earnedBadge ? 'fa-award' : 'fa-arrow-left'}" aria-hidden="true"></i> ${returnLabel}</button>` : `<button id="btnRematch" class="btn-battle-action-primary" onclick="if(window.battleSessionController) window.battleSessionController.rematch();"><i class="fa-solid fa-rotate-right"></i> Jogar Novamente</button><button id="btnBackToBattle" class="btn-battle-action-secondary" onclick="if(window.battleView) window.battleView.returnToPreparation();"><i class="fa-solid fa-arrow-left"></i> Voltar</button>`}
             </div>
           </div>
         </div>
