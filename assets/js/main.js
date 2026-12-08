@@ -101,10 +101,56 @@ let lastFocusedElement = null;
 let modalLoadSeq = 0;
 let isModalOpen = false;
 
-// Carrega os IDs favoritos salvos no navegador (LocalStorage)
-let favoritePokemonIds = (typeof localStorage !== 'undefined')
-  ? JSON.parse(localStorage.getItem('pokedex_favorites') || '[]')
-  : [];
+function readPreference(key) {
+  try { return globalThis.localStorage?.getItem(key); }
+  catch { return null; }
+}
+
+function savePreference(key, value) {
+  try { globalThis.localStorage?.setItem(key, value); }
+  catch { /* A configuração em memória continua disponível nesta sessão. */ }
+}
+
+function loadFavorites() {
+  try {
+    const value = JSON.parse(readPreference('pokedex_favorites') || '[]');
+    return Array.isArray(value) ? [...new Set(value.filter(id => Number.isInteger(id) && id > 0))] : [];
+  } catch {
+    return [];
+  }
+}
+
+let favoritePokemonIds = loadFavorites();
+let pendingCatalogDetails = [];
+
+function showCatalogRecovery(message = '', retry) {
+  const notice = doc?.getElementById('catalogRecovery');
+  const status = doc?.getElementById('catalogRecoveryMessage');
+  const button = doc?.getElementById('catalogRecoveryRetry');
+  if (!notice || !status || !button) return;
+  status.textContent = message;
+  notice.hidden = !message;
+  button.hidden = !retry;
+  button.onclick = retry || null;
+}
+
+function showMissingPokemon(loadToken) {
+  if (!pendingCatalogDetails.length) return showCatalogRecovery();
+  showCatalogRecovery(`${pendingCatalogDetails.length} Pokémon não puderam ser carregados.`, async () => {
+    showCatalogRecovery('Recuperando os detalhes que faltam…');
+    const { pokemon, failed } = await pokeApi.getAvailableDetails(pendingCatalogDetails);
+    if (loadToken !== regularLoadSequenceToken || isSearchingCatalog) return;
+    pendingCatalogDetails = failed;
+    const known = new Set(allLoadedPokemons.map(item => item.number));
+    for (const item of pokemon) if (!known.has(item.number)) {
+      known.add(item.number);
+      allLoadedPokemons.push(item);
+      searchDetailsCache.set(item.number, item);
+    }
+    applyFiltersAndSort();
+    showMissingPokemon(loadToken);
+  });
+}
 
 // Dicionário de cores CSS mapeado por tipo Pokémon
 const typeColors = {
@@ -173,20 +219,23 @@ function escapeHtml(str) {
  * O botão de favorito é independente e desacoplado.
  */
 function createPokemonCard(pokemon) {
-  if (!pokemon) return '';
+  if (!Number.isSafeInteger(pokemon?.number) || pokemon.number < 1) return '';
   const isFav = favoritePokemonIds.includes(pokemon.number);
   const isInTeam = (typeof window !== 'undefined' && window.teamManager) ? window.teamManager.hasPokemon(pokemon.number) : false;
-  const primaryColor = typeColors[pokemon.type] || '#777';
+  const type = Object.hasOwn(typeColors, pokemon.type) ? pokemon.type : 'normal';
+  const primaryColor = typeColors[type];
   const paddedId = `#${String(pokemon.number).padStart(3, '0')}`;
   const rawName = String(pokemon.name || '');
-  const capitalizedName = rawName ? rawName.charAt(0).toUpperCase() + rawName.slice(1) : '';
+  const capitalizedName = escapeHtml(rawName.charAt(0).toUpperCase() + rawName.slice(1));
+  const sprite = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pokemon.number}.png`;
+  const image = pokeApi.safeMediaUrl?.(pokemon.photo, sprite) || sprite;
 
   const typesHtml = (pokemon.types || [])
-    .map(type => `<span class="type-badge" style="background-color: ${typeColors[type] || '#777'};">${type}</span>`)
+    .map(type => `<span class="type-badge" style="background-color: ${Object.hasOwn(typeColors, type) ? typeColors[type] : '#777'};">${escapeHtml(type)}</span>`)
     .join('');
 
   return `
-    <li class="pokemon-card ${pokemon.type || 'normal'}" 
+    <li class="pokemon-card ${type}"
         data-id="${pokemon.number}" 
         style="--card-color: ${primaryColor}; --card-glow: ${primaryColor}40;">
       
@@ -195,8 +244,7 @@ function createPokemonCard(pokemon) {
       <!-- Botão nativo dedicado à abertura de detalhes (acessível por teclado e clique) -->
       <button type="button" 
               class="pokemon-card-action-btn" 
-              aria-label="Ver detalhes de ${capitalizedName}" 
-              onclick="openPokemonDetails(${pokemon.number})"></button>
+              aria-label="Ver detalhes de ${capitalizedName}"></button>
 
       <div class="card-header">
         <div class="card-badges">
@@ -207,13 +255,12 @@ function createPokemonCard(pokemon) {
                 class="fav-btn ${isFav ? 'active' : ''}" 
                 title="${isFav ? 'Remover dos favoritos' : 'Favoritar'}" 
                 aria-label="${isFav ? `Remover ${capitalizedName} dos favoritos` : `Favoritar ${capitalizedName}`}" 
-                aria-pressed="${isFav ? 'true' : 'false'}" 
-                onclick="event.stopPropagation(); toggleFavorite(${pokemon.number});">
+                aria-pressed="${isFav ? 'true' : 'false'}">
           <i class="${isFav ? 'fa-solid' : 'fa-regular'} fa-heart" aria-hidden="true"></i>
         </button>
       </div>
 
-      <h3 class="pokemon-name">${pokemon.name}</h3>
+      <h3 class="pokemon-name">${escapeHtml(pokemon.name)}</h3>
 
       <div class="card-body">
         <div class="types-list">
@@ -221,15 +268,34 @@ function createPokemonCard(pokemon) {
         </div>
         <div class="image-wrapper">
           <img class="pokemon-img" 
-               src="${pokemon.photo}" 
-               alt="${pokemon.name}" 
+               src="${escapeHtml(image)}"
+               alt="${escapeHtml(pokemon.name)}"
                loading="lazy"
-               onerror="this.src='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pokemon.number}.png'">
+               data-fallback-src="${sprite}">
         </div>
       </div>
     </li>
   `;
 }
+
+pokemonListElement?.addEventListener?.('click', event => {
+  const card = event.target.closest?.('.pokemon-card');
+  if (!card) return;
+  const id = Number(card.dataset.id);
+  if (event.target.closest('.pokemon-card-action-btn')) openPokemonDetails(id);
+  else if (event.target.closest('.fav-btn')) toggleFavorite(id);
+});
+
+function handleSpriteError(event) {
+  const image = event.target;
+  const fallback = image.dataset?.fallbackSrc;
+  if (!fallback) return;
+  delete image.dataset.fallbackSrc;
+  if (image.src !== fallback) image.src = fallback;
+}
+
+pokemonListElement?.addEventListener?.('error', handleSpriteError, true);
+pokemonModal?.addEventListener?.('error', handleSpriteError, true);
 
 /**
  * Atualiza o indicador numérico de favoritos no topo da página.
@@ -252,9 +318,7 @@ const toggleFavorite = function(pokemonId) {
   }
   favoritesVersion++;
   
-  if (typeof localStorage !== 'undefined') {
-    localStorage.setItem('pokedex_favorites', JSON.stringify(favoritePokemonIds));
-  }
+  savePreference('pokedex_favorites', JSON.stringify(favoritePokemonIds));
   updateFavoriteCounter();
 
   if (showingFavoritesOnly) {
@@ -291,6 +355,8 @@ if (typeof window !== 'undefined') {
  * Carrega lotes de Pokémon conforme o usuário clica em "Carregar Mais".
  */
 function loadPokemonItems(initial = false) {
+  if (initial) pendingCatalogDetails = [];
+  showCatalogRecovery();
   if (!loadMoreButton || !pokemonListElement) return Promise.resolve();
 
   // Captura os parâmetros exatos e token único no início da operação
@@ -342,9 +408,11 @@ function loadPokemonItems(initial = false) {
       // Adiciona ao cache detalhado de busca
       (newPokemons || []).forEach(p => searchDetailsCache.set(p.number, p));
 
-      offset = requestOffset + (newPokemons || []).length;
+      offset = requestOffset + (newPokemons.pageLength ?? newPokemons.length);
       maxLimit = requestMaxLimit;
       applyFiltersAndSort();
+      pendingCatalogDetails.push(...(newPokemons.failed || []));
+      showMissingPokemon(loadToken);
 
       if (offset >= maxLimit || selectedType !== 'all') {
         loadMoreButton.style.display = 'none';
@@ -360,6 +428,11 @@ function loadPokemonItems(initial = false) {
       if (isSearchingCatalog) return;
 
       console.error(err);
+      showCatalogRecovery('Falha ao carregar a página da Pokédex.', () => loadPokemonItems(initial));
+      if (!initial && allLoadedPokemons.length) {
+        loadMoreButton.style.display = 'none';
+        return;
+      }
       pokemonListElement.innerHTML = `
         <div class="empty-state">
           <div class="empty-state-icon">⚠️</div>
@@ -376,6 +449,8 @@ function loadPokemonItems(initial = false) {
  * Respeita simultaneamente o tipo, a geração ativa e o escopo canônico (espécies e formas cadastradas).
  */
 async function loadPokemonsByType(type) {
+  pendingCatalogDetails = [];
+  showCatalogRecovery();
   if (!pokemonListElement || !loadMoreButton) return;
 
   const loadToken = ++regularLoadSequenceToken;
@@ -419,7 +494,7 @@ async function loadPokemonsByType(type) {
     const targetIds = eligibleIds.slice(0, TYPE_PAGE_LIMIT);
 
     // 5. Carregar os detalhes SOMENTE das espécies elegíveis (reaproveitando searchDetailsCache)
-    const detailPromises = targetIds.map(async (id) => {
+    const { pokemon: pokemons, failed } = await pokeApi.getAvailableDetails(targetIds, async (id) => {
       if (searchDetailsCache.has(id)) {
         return searchDetailsCache.get(id);
       }
@@ -429,8 +504,6 @@ async function loadPokemonsByType(type) {
       }
       return detail;
     });
-
-    const pokemons = (await Promise.all(detailPromises)).filter(Boolean);
 
     // 6. Atualizar a listagem e seu contexto após validar a operação
     if (loadToken !== regularLoadSequenceToken) return;
@@ -445,12 +518,15 @@ async function loadPokemonsByType(type) {
       window.allLoadedPokemons = allLoadedPokemons;
     }
     applyFiltersAndSort();
+    pendingCatalogDetails = failed;
+    showMissingPokemon(loadToken);
   } catch (err) {
     if (loadToken !== regularLoadSequenceToken) return;
     if (selectedType !== requestType || selectedGeneration !== requestGen) return;
     if (isSearchingCatalog) return;
 
     console.error(err);
+    showCatalogRecovery('Falha ao carregar o filtro por tipo.', () => loadPokemonsByType(type));
     pokemonListElement.innerHTML = `
       <div class="empty-state">
         <div class="empty-state-icon">⚠️</div>
@@ -646,6 +722,7 @@ function clearSearch(focusInput = true) {
 }
 
 async function executeCatalogSearch(query) {
+  showCatalogRecovery();
   if (!query || query.trim() === '') {
     clearSearch(false);
     return;
@@ -766,7 +843,7 @@ async function executeCatalogSearch(query) {
         <div class="empty-state">
           <div class="empty-state-icon">🔍</div>
           <h3>Nenhum resultado na ${currentGenLabel}</h3>
-          <p>O termo "<strong>${escapeHtml(query)}</strong>" foi encontrado na <strong>${foundGenLabel}</strong> (#${firstMatch.id} ${firstMatch.name}).</p>
+            <p>O termo "<strong>${escapeHtml(query)}</strong>" foi encontrado na <strong>${foundGenLabel}</strong> (#${Number(firstMatch.id)} ${escapeHtml(firstMatch.name)}).</p>
           <div class="empty-state-actions">
             <button type="button" class="btn-clear-filter" onclick="switchGenerationFilter('all')">
               <i class="fa-solid fa-globe" aria-hidden="true"></i> Buscar em Todas as Gerações
@@ -1109,11 +1186,15 @@ async function openPokemonDetails(pokemonId) {
   // Descarta se o modal foi fechado ou outro Pokémon foi aberto enquanto carregava
   if (token !== modalLoadSeq) return;
 
-  const primaryColor = typeColors[pokemon.type] || '#4B5563';
+  const primaryColor = Object.hasOwn(typeColors, pokemon.type) ? typeColors[pokemon.type] : '#4B5563';
   const paddedId = `#${String(pokemon.number).padStart(3, '0')}`;
+  const name = escapeHtml(pokemon.name);
+  const cry = pokeApi.safeMediaUrl?.(pokemon.cry);
+  const sprite = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${Number(pokemon.number)}.png`;
+  const photo = pokeApi.safeMediaUrl?.(pokemon.photo, sprite) || sprite;
   
   const typesBadges = (pokemon.types || [])
-    .map(t => `<span class="type-badge" style="background-color: ${typeColors[t] || '#777'}">${t}</span>`)
+    .map(t => `<span class="type-badge" style="background-color: ${Object.hasOwn(typeColors, t) ? typeColors[t] : '#777'}">${escapeHtml(t)}</span>`)
     .join('');
 
   const getStatClass = (val) => val >= 100 ? 'stat-high' : val >= 50 ? 'stat-med' : 'stat-low';
@@ -1126,33 +1207,33 @@ async function openPokemonDetails(pokemonId) {
           <button class="modal-close-btn" id="modalCloseBtn" onclick="closeModal()" title="Fechar detalhes" aria-label="Fechar detalhes">
             <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
           </button>
-          ${pokemon.cry ? `
-            <button class="modal-cry-btn" onclick="playPokemonCry('${pokemon.cry}')" title="Ouvir som" aria-label="Ouvir som característico de ${pokemon.name}">
+          ${cry ? `
+            <button type="button" class="modal-cry-btn" title="Ouvir som" aria-label="Ouvir som característico de ${name}">
               <i class="fa-solid fa-volume-high" aria-hidden="true"></i>
             </button>
           ` : ''}
         </div>
         <div class="modal-title-row">
-          <h2 class="modal-pokemon-name" id="modalPokemonName">${pokemon.name}</h2>
+          <h2 class="modal-pokemon-name" id="modalPokemonName">${name}</h2>
           <span class="modal-pokemon-id">${paddedId}</span>
         </div>
         <div class="modal-types-row">
           ${typesBadges}
         </div>
         <div class="modal-image-wrapper">
-          <img class="modal-pokemon-img" src="${pokemon.photo}" alt="${pokemon.name}">
+          <img class="modal-pokemon-img" src="${escapeHtml(photo)}" alt="${name}" data-fallback-src="${sprite}">
         </div>
       </div>
 
       <div class="modal-body">
         <div class="modal-tabs" role="tablist" aria-label="Informações do Pokémon">
-          <button class="modal-tab-btn active" role="tab" aria-selected="true" aria-controls="tab-about" onclick="switchModalTab('about', event)">Sobre</button>
-          <button class="modal-tab-btn" role="tab" aria-selected="false" aria-controls="tab-stats" onclick="switchModalTab('stats', event)">Status Base</button>
-          <button class="modal-tab-btn" role="tab" aria-selected="false" aria-controls="tab-evolution" onclick="switchModalTab('evolution', event)">Evoluções</button>
+          <button id="modalTabAbout" class="modal-tab-btn active" role="tab" aria-selected="true" aria-controls="tab-about" tabindex="0">Sobre</button>
+          <button id="modalTabStats" class="modal-tab-btn" role="tab" aria-selected="false" aria-controls="tab-stats" tabindex="-1">Status Base</button>
+          <button id="modalTabEvolution" class="modal-tab-btn" role="tab" aria-selected="false" aria-controls="tab-evolution" tabindex="-1">Evoluções</button>
         </div>
 
         <!-- Tab 1: Sobre -->
-        <div id="tab-about" class="tab-content active" role="tabpanel">
+        <div id="tab-about" class="tab-content active" role="tabpanel" aria-labelledby="modalTabAbout" tabindex="0">
           <div class="info-grid">
             <div class="info-item">
               <span class="info-label">Altura</span>
@@ -1167,13 +1248,13 @@ async function openPokemonDetails(pokemonId) {
           <div>
             <span class="info-label" style="display: block; margin-bottom: 0.5rem;">Habilidades</span>
             <div class="abilities-tag-list">
-              ${(pokemon.abilities || []).map(a => `<span class="ability-tag">${a.replace('-', ' ')}</span>`).join('')}
+              ${(pokemon.abilities || []).map(a => `<span class="ability-tag">${escapeHtml(String(a).replaceAll('-', ' '))}</span>`).join('')}
             </div>
           </div>
         </div>
 
         <!-- Tab 2: Status Base -->
-        <div id="tab-stats" class="tab-content" role="tabpanel">
+        <div id="tab-stats" class="tab-content" role="tabpanel" aria-labelledby="modalTabStats" tabindex="0">
           <div class="stats-list">
             <div class="stat-row">
               <span class="stat-name">HP</span>
@@ -1225,7 +1306,7 @@ async function openPokemonDetails(pokemonId) {
         </div>
 
         <!-- Tab 3: Linha Evolutiva -->
-        <div id="tab-evolution" class="tab-content" role="tabpanel">
+        <div id="tab-evolution" class="tab-content" role="tabpanel" aria-labelledby="modalTabEvolution" tabindex="0">
           <div id="evolutionContainer" class="evolution-chain-container">
             <div style="color: var(--text-muted); font-size: 0.9rem;">
               <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i> Carregando evolução...
@@ -1239,6 +1320,8 @@ async function openPokemonDetails(pokemonId) {
         </div>
       </div>
     `;
+    const cryButton = modalContent.querySelector?.('.modal-cry-btn');
+    if (cryButton) cryButton.onclick = () => playPokemonCry(cry);
   }
 
   if (modalOverlay) {
@@ -1346,6 +1429,30 @@ function isModalElementVisible(el) {
   return true;
 }
 
+function activateModalTab(button) {
+  const panel = button.getAttribute('aria-controls');
+  if (panel?.startsWith('tab-')) switchModalTab(panel.slice(4), { currentTarget: button });
+}
+
+pokemonModal?.addEventListener?.('click', event => {
+  const tab = event.target.closest?.('.modal-tab-btn');
+  if (tab) activateModalTab(tab);
+  const evolution = event.target.closest?.('[data-evolution-id]');
+  if (evolution) openPokemonDetails(Number(evolution.dataset.evolutionId));
+});
+
+pokemonModal?.addEventListener?.('keydown', event => {
+  const tab = event.target.closest?.('.modal-tab-btn');
+  if (!tab || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+  const tabs = [...pokemonModal.querySelectorAll('.modal-tab-btn')];
+  const delta = event.key === 'ArrowLeft' ? -1 : 1;
+  const index = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+    : (tabs.indexOf(tab) + delta + tabs.length) % tabs.length;
+  event.preventDefault();
+  activateModalTab(tabs[index]);
+  tabs[index].focus();
+});
+
 /**
  * Focus Trap para dialogs acessíveis: prende o foco dentro do modal aberto
  * e responde à tecla Escape considerando estritamente elementos visíveis.
@@ -1367,7 +1474,7 @@ function handleModalTrapKeydown(e) {
         'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
       )
     );
-    const focusables = candidates.filter(isModalElementVisible);
+    const focusables = candidates.filter(element => element.getAttribute?.('tabindex') !== '-1' && isModalElementVisible(element));
 
     if (focusables.length === 0) return;
 
@@ -1536,25 +1643,32 @@ async function loadEvolutionChain(speciesUrl, token = null) {
   const chain = await pokeApi.getPokemonEvolutionChain(speciesUrl);
   if (token && token !== modalLoadSeq) return;
 
-  if (!chain || chain.length <= 1) {
+  if (!chain) {
+    container.textContent = 'Não foi possível carregar as evoluções.';
+    const retry = doc.createElement('button');
+    retry.type = 'button';
+    retry.className = 'btn-clear-filter';
+    retry.textContent = 'Tentar novamente';
+    retry.onclick = () => loadEvolutionChain(speciesUrl, token);
+    container.appendChild(retry);
+    return;
+  }
+  if (chain.length <= 1) {
     container.innerHTML = `<p style="color: var(--text-muted); font-size: 0.9rem;">Este Pokémon não possui linha evolutiva registrada.</p>`;
     return;
   }
 
-  container.innerHTML = chain.map((stage, idx) => `
-    <button type="button" class="evo-stage" aria-label="Ver detalhes de ${stage.name}" onclick="openPokemonDetails(${stage.id})">
-      <div class="evo-stage-img-wrapper">
-        <img class="evo-stage-img" src="${stage.photo}" alt="${stage.name}" onerror="this.src='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${stage.id}.png'">
-      </div>
-      <span class="evo-stage-name">${stage.name}</span>
-    </button>
-    ${idx < chain.length - 1 ? `
-      <div class="evo-arrow" aria-hidden="true">
-        <i class="fa-solid fa-arrow-right evo-arrow-icon"></i>
-        ${chain[idx + 1].minLevel ? `<span>Nv. ${chain[idx + 1].minLevel}</span>` : ''}
-      </div>
-    ` : ''}
-  `).join('');
+  const branch = parentId => chain.filter(stage => stage.parentId === parentId).map(stage => {
+    const name = escapeHtml(stage.name);
+    const sprite = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${stage.id}.png`;
+    const photo = pokeApi.safeMediaUrl(stage.photo, sprite);
+    const children = branch(stage.id);
+    return `<li><button type="button" class="evo-stage" aria-label="Ver detalhes de ${name}" data-evolution-id="${stage.id}">
+      <span class="evo-stage-img-wrapper"><img class="evo-stage-img" src="${escapeHtml(photo)}" alt="" data-fallback-src="${sprite}"></span>
+      <span class="evo-stage-name">${name}${stage.minLevel ? ` · Nv. ${Number(stage.minLevel)}` : ''}</span>
+    </button>${children ? `<ul aria-label="Evoluções de ${name}">${children}</ul>` : ''}</li>`;
+  }).join('');
+  container.innerHTML = `<ul class="evolution-tree">${branch(null)}</ul>`;
 }
 
 /**
@@ -1565,12 +1679,14 @@ function switchModalTab(tabName, event) {
   doc.querySelectorAll('.modal-tab-btn').forEach(btn => {
     btn.classList.remove('active');
     btn.setAttribute('aria-selected', 'false');
+    btn.setAttribute('tabindex', '-1');
   });
   doc.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
 
   if (event && event.currentTarget) {
     event.currentTarget.classList.add('active');
     event.currentTarget.setAttribute('aria-selected', 'true');
+    event.currentTarget.setAttribute('tabindex', '0');
   }
   const target = doc.getElementById(`tab-${tabName}`);
   if (target) target.classList.add('active');
@@ -1668,9 +1784,7 @@ if (themeToggleBtn) {
     const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
     doc.documentElement.setAttribute('data-theme', newTheme);
     themeToggleBtn.innerHTML = newTheme === 'dark' ? '<i class="fa-solid fa-sun" aria-hidden="true"></i>' : '<i class="fa-solid fa-moon" aria-hidden="true"></i>';
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('pokedex_theme', newTheme);
-    }
+    savePreference('pokedex_theme', newTheme);
   });
 }
 
@@ -1687,7 +1801,7 @@ if (loadMoreButton) {
 
 // 9. INICIALIZAÇÃO DA PÁGINA
 if (doc) {
-  const savedTheme = (typeof localStorage !== 'undefined' && localStorage.getItem('pokedex_theme')) || 'dark';
+  const savedTheme = readPreference('pokedex_theme') === 'light' ? 'light' : 'dark';
   doc.documentElement.setAttribute('data-theme', savedTheme);
   if (themeToggleBtn) {
     themeToggleBtn.innerHTML = savedTheme === 'dark' ? '<i class="fa-solid fa-sun" aria-hidden="true"></i>' : '<i class="fa-solid fa-moon" aria-hidden="true"></i>';
@@ -1802,7 +1916,72 @@ function renderFutureModule(moduleKey) {
   `;
 }
 
+let gameAssetsPromise;
+let navigationRequest = 0;
+const loadedGameAssets = new Set();
+
+function loadGameAsset(source) {
+  const attribute = source.tagName === 'SCRIPT' ? 'src' : 'href';
+  const url = source.getAttribute(attribute);
+  if (loadedGameAssets.has(url)) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    const element = doc.createElement(source.tagName.toLowerCase());
+    for (const attr of source.attributes) element.setAttribute(attr.name, attr.value);
+    element.onload = () => { loadedGameAssets.add(url); resolve(); };
+    element.onerror = () => { element.remove(); reject(new Error(`Recurso indisponível: ${url}`)); };
+    doc.head.appendChild(element);
+  });
+}
+
+function loadGameAssets(template) {
+  if (gameAssetsPromise) return gameAssetsPromise;
+  gameAssetsPromise = (async () => {
+    await Promise.all([...template.content.querySelectorAll('link')].map(loadGameAsset));
+    const scripts = [...template.content.querySelectorAll('script')];
+    const preloads = scripts.filter(script => !loadedGameAssets.has(script.getAttribute('src'))).map(script => {
+      const link = doc.createElement('link');
+      link.rel = 'preload';
+      link.as = 'script';
+      link.href = script.getAttribute('src');
+      doc.head.appendChild(link);
+      return link;
+    });
+    try {
+      for (const script of scripts) await loadGameAsset(script);
+      initializeGameModules();
+    } finally {
+      preloads.forEach(link => link.remove());
+    }
+  })().catch(error => {
+    gameAssetsPromise = null;
+    throw error;
+  });
+  return gameAssetsPromise;
+}
+
 function switchAppTab(tabName) {
+  const request = ++navigationRequest;
+  const template = doc?.getElementById('gameAssets');
+  const status = doc?.getElementById('gameLoadStatus');
+  if (status) status.hidden = true;
+  const needsGame = tabName === 'battle' ? !window.battleView : tabName === 'campaign' && !window.campaignManager;
+  if (needsGame && template?.content) {
+    status.hidden = false;
+    status.textContent = tabName === 'campaign' ? 'Carregando a campanha…' : 'Carregando a arena…';
+    return loadGameAssets(template).then(() => {
+      if (request !== navigationRequest) return;
+      status.hidden = true;
+      showAppTab(tabName);
+    }).catch(error => {
+      if (request !== navigationRequest) return;
+      console.error(error);
+      status.textContent = 'O jogo não terminou de carregar. Selecione a aba para tentar novamente.';
+    });
+  }
+  return showAppTab(tabName);
+}
+
+function showAppTab(tabName) {
   const isCampaignBattle = tabName === 'battle' && (window.battleSessionController?.sessionOptions?.metadata?.mode === 'CAMPAIGN' || window.campaignBattleCoordinator?.starting);
   if (tabName !== 'campaign' && !isCampaignBattle) {
     if (typeof window !== 'undefined' && window.campaignView && typeof window.campaignView.deactivate === 'function') {
@@ -1819,11 +1998,15 @@ function switchAppTab(tabName) {
   navTabs.forEach(tab => {
     const isActive = tab.dataset.tab === tabName;
     tab.classList.toggle('active', isActive);
+    if (isActive) tab.setAttribute?.('aria-current', 'page');
+    else tab.removeAttribute?.('aria-current');
   });
 
   const teamView = doc ? doc.getElementById('teamView') : null;
   const profileView = doc ? doc.getElementById('profileView') : null;
   const campaignView = doc ? doc.getElementById('campaignView') : null;
+  const saveTools = doc?.getElementById('campaignSaveTools');
+  if (saveTools) saveTools.hidden = tabName !== 'campaign';
 
   if (tabName === 'pokedex') {
     if (typeof window !== 'undefined' && window.battleSessionController && window.battleSessionController.uiState !== 'NO_TEAM') {
@@ -1909,6 +2092,14 @@ navTabs.forEach(tab => {
   tab.addEventListener('click', () => {
     const tabName = tab.dataset.tab;
     if (tabName) {
+      const session = window.battleSessionController;
+      const inBattle = ['BATTLE', 'AWAITING_PLAYER_ACTION', 'AWAITING_PLAYER_REPLACEMENT', 'RESOLVING'].includes(session?.uiState);
+      const receiptPending = session?.pendingCampaignReceipt;
+      if (tabName !== 'battle' && (inBattle || receiptPending)) {
+        const message = receiptPending ? 'O resultado ainda não foi salvo. Sair da batalha e descartar o resultado?'
+          : 'Sair da arena e abandonar a batalha atual?';
+        if (!window.confirm(message)) return;
+      }
       switchAppTab(tabName);
     }
   });
@@ -1926,8 +2117,7 @@ if (typeof window !== 'undefined' && window.teamUI) {
   window.teamUI.init();
 }
 
-// Inicializa o Battle View e Session Controller (PBA-013)
-if (typeof window !== 'undefined') {
+function initializeGameModules() {
   if (!window.battleSessionController && window.PBABattleSession && window.PBABattleSession.BattleSessionController) {
     const uiAdapter = window.PBABattleUi && window.PBABattleUi.BattleUiDomAdapter
       ? new window.PBABattleUi.BattleUiDomAdapter()
@@ -1953,8 +2143,12 @@ if (typeof window !== 'undefined') {
     window.campaignManager = new window.PBACampaign.CampaignManager();
     window.campaignBattleCoordinator = new window.PBACampaign.CampaignBattleCoordinator(window.campaignManager, window.battleSessionController);
     window.campaignView = new window.PBACampaign.CampaignView({ manager: window.campaignManager, coordinator: window.campaignBattleCoordinator, container: document.getElementById('campaignView') });
+    window.PBACampaign.installSaveTools?.(window.campaignManager);
   }
+}
 
+if (typeof window !== 'undefined') {
+  initializeGameModules();
   // Inicializa o Perfil do Treinador (PBA-014)
   if (window.trainerUI) {
     window.trainerUI.init();

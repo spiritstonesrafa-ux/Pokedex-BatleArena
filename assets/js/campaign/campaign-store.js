@@ -44,11 +44,51 @@
  Store.sanitize=raw=>{const clean=legacySanitize(raw);clean.wild=Wild.sanitize(raw?.wild,clean);clean.movePreferences=
   clean.startingRosterIds.length===C.START_SIZE
     ? MoveOptions?.sanitizePreferences?.(raw?.movePreferences,ownedIds(clean))||{} : {};return clean};
- Store.load=()=>{try{return Store.sanitize(JSON.parse(localStorage.getItem(C.STORAGE_KEY)||'null'))}
-  catch{return Store.getDefaultState()}};
- Store.save=data=>{const clean=Store.sanitize(data);clean.updatedAt=new Date().toISOString();
-  try{localStorage.setItem(C.STORAGE_KEY,JSON.stringify(clean))}catch{}return clean};
- Store.reset=()=>{try{localStorage.removeItem(C.STORAGE_KEY)}catch{}return Store.getDefaultState()};
+ class PersistenceError extends Error {
+   constructor(reason, cause) {
+     super(reason === 'SAVE_CONFLICT'
+       ? 'Outra aba alterou o progresso da campanha. Carregue o save mais recente antes de continuar.'
+       : 'O navegador não conseguiu gravar o progresso da campanha. Libere espaço ou verifique as permissões do site e tente de novo.', { cause });
+     this.reason = reason;
+   }
+ }
+
+ function readStorage() {
+   try {
+     const storage = globalThis.localStorage;
+     if (!storage && typeof document !== 'undefined') throw new Error('Armazenamento indisponível.');
+     return { storage, raw: storage?.getItem(C.STORAGE_KEY) ?? null };
+   } catch (error) {
+     throw new PersistenceError('SAVE_UNAVAILABLE', error);
+   }
+ }
+
+ Store.readSnapshot = () => {
+   let raw = null;
+   try {
+     ({ raw } = readStorage());
+     return { raw, data: Store.sanitize(JSON.parse(raw || 'null')) };
+   } catch {
+     return { raw, data: Store.getDefaultState() };
+   }
+ };
+ Store.load = () => Store.readSnapshot().data;
+ Store.writeSnapshot = (data, expected) => {
+   const { storage, raw } = readStorage();
+   if (expected !== undefined && raw !== expected) throw new PersistenceError('SAVE_CONFLICT');
+   const clean = data === null ? Store.getDefaultState() : Store.sanitize(data);
+   if (data !== null) clean.updatedAt = new Date().toISOString();
+   const nextRaw = data === null ? null : JSON.stringify(clean);
+   try {
+     if (nextRaw === null) storage?.removeItem(C.STORAGE_KEY);
+     else storage?.setItem(C.STORAGE_KEY, nextRaw);
+   } catch (error) {
+     throw new PersistenceError('SAVE_UNAVAILABLE', error);
+   }
+   return { data: clean, raw: storage ? nextRaw : null };
+ };
+ Store.save = data => Store.writeSnapshot(data).data;
+ Store.reset = () => Store.writeSnapshot(null).data;
  if(typeof module!=='undefined'&&module.exports)module.exports=Store;else{window.PBACampaign=window.PBACampaign||{};window.PBACampaign.CampaignStore=Store}
 })();
 /* P7 equipment sanitization extends the existing save contract without a save-version migration. */

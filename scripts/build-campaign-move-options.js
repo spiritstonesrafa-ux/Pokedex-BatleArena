@@ -321,6 +321,7 @@ const CANONICAL_PILOT_MOVES = Object.freeze({
 
 // Curated canonical learnsets (supported generations, including historical moves) for obtainable campaign Pokémon
 const CANONICAL_PILOT_SPECIES_EXTRAS = Object.freeze({
+  10026: ['kings-shield'],
   51: ["dig"],
   325: ["bounce"],
   18: ["wing-attack", "fly"],

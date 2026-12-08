@@ -80,14 +80,14 @@
   View.prototype.renderHome = function () {
     previousHome.call(this);
     if (this.mapView) {
-      this.mapView.onWildEncounter = (regionId, pointId) => {
+      this.mapView.onWildEncounter = (regionId, pointId) => this.commitCampaign(() => {
         const result = this.manager.beginWildEncounter(regionId, undefined, pointId);
         if (!result.ok) {
           this.mapView?.announce?.('Encontro indisponível no momento.');
         } else if (!result.resumed) {
           Audio?.playCue?.(getAudioController(this), 'ENCOUNTER');
         }
-      };
+      });
     }
   };
 
@@ -97,7 +97,7 @@
     const pokemon = Catalog.byId(wild?.active?.pokemonId);
     if (!pokemon) {
       this.pending = null;
-      this.manager.cancelWildEncounter();
+      this.commitCampaign(() => this.manager.cancelWildEncounter());
       return;
     }
     if (pokemon.collectionOnly) {
@@ -108,8 +108,11 @@
         <img src="${pokemon.sprite}" alt="${cap(pokemon.name)}" width="160" height="160">
         <p>Você pode capturá-lo para sua coleção. Este Pokémon não participa de batalhas.</p></div>
         <div class="picker-action-bar wild-picker-action-bar" id="pickerActionBar"><button id="collectionCapture" class="campaign-primary ready-to-battle"><i class="fa-solid fa-circle-check"></i> Tentar capturar</button></div></section>`;
-      this.container.querySelector('#collectionBack').onclick = () => { this.pending = null; this.manager.cancelWildEncounter(); this.render(); };
-      this.container.querySelector('#collectionCapture').onclick = () => this.manager.prepareWildCollectionCapture();
+      this.container.querySelector('#collectionBack').onclick = () => this.commitCampaign(() => {
+        this.pending = null;
+        if (!this.manager.cancelWildEncounter()) this.render();
+      });
+      this.container.querySelector('#collectionCapture').onclick = () => this.commitCampaign(() => this.manager.prepareWildCollectionCapture());
       focusHeading(this, 'collection:' + wild.active.encounterId);
       return;
     }
@@ -208,7 +211,7 @@
         this._activeMobileTab = 'team';
         this.pending = null;
         this.pick = [];
-        this.manager.cancelWildEncounter();
+        this.commitCampaign(() => this.manager.cancelWildEncounter());
       };
     }
     this.container.querySelectorAll('.draft-grid .campaign-mon').forEach(button => {
@@ -351,7 +354,7 @@
       if (status) status.textContent = 'Poké Bola lançada! Em direção a ' + cap(pokemon.name) + '...';
       this._wildCaptureAnimating = !reducedMotion;
 
-      const resolve = () => {
+      const resolve = () => this.commitCampaign(() => {
         if (this.manager.getState().wild?.pendingCapture?.battleId !== pending.battleId) {
           this._wildCaptureAnimating = false;
           this.render();
@@ -374,7 +377,7 @@
           this._wildCaptureAnimating = false;
           this.render();
         }, 900);
-      };
+      });
 
       if (reducedMotion) {
         resolve();
@@ -477,7 +480,7 @@
 
     focusHeading(this, 'result:' + result.status + ':' + result.pokemonId);
     this.container.querySelector('#wildResultContinue').onclick = () => {
-      this.manager.acknowledgeWildResult();
+      this.commitCampaign(() => this.manager.acknowledgeWildResult());
       const pointSelector = result.pointId === Wild.defaultPointId(result.regionId)
         ? '#wildEncounterZone:not(:disabled)'
         : `#wildEncounterZone-${result.pointId}:not(:disabled)`;

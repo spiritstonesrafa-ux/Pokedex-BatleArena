@@ -77,14 +77,31 @@
           this.container.querySelector('#moveChoiceError').textContent = 'Escolha de um a quatro golpes válidos.';
           return;
         }
-        this.editingMovePokemonId = null;
-        this.moveDraft = null;
-        this.manager.setMovePreference(id, valid.map(move => move.id));
+        const save = () => {
+          const draft = this.moveDraft;
+          this.editingMovePokemonId = null;
+          this.moveDraft = null;
+          const result = this.manager.setMovePreference(id, valid.map(move => move.id));
+          if (result?.ok === false) {
+            this.editingMovePokemonId = id;
+            this.moveDraft = draft;
+            this.container.querySelector('#moveChoiceError').textContent = result.message || 'Não foi possível salvar os golpes.';
+          }
+        };
+        return this.manager.withSaveLock ? this.manager.withSaveLock(save) : save();
       };
       this.container.querySelector('#resetCampaignMoves').onclick = () => {
-        this.editingMovePokemonId = null;
-        this.moveDraft = null;
-        this.manager.resetMovePreference(id);
+        const reset = () => {
+          const draft = this.moveDraft;
+          this.editingMovePokemonId = null;
+          this.moveDraft = null;
+          const result = this.manager.resetMovePreference(id);
+          if (result?.ok === false) {
+            this.editingMovePokemonId = id;
+            this.moveDraft = draft;
+          }
+        };
+        return this.manager.withSaveLock ? this.manager.withSaveLock(reset) : reset();
       };
       this.container.querySelector('#cancelCampaignMoves').onclick = () => {
         this.editingMovePokemonId = null;

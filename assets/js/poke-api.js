@@ -12,6 +12,11 @@ const expandedPokemonCatalog = typeof module !== 'undefined' && module.exports
 pokeApi.getSupportedPokemonCount = () => expandedPokemonCatalog.count;
 pokeApi.isPokemonInGeneration = (id, generation) => expandedPokemonCatalog.matchesGeneration(id, generation);
 pokeApi.getSupportedPokemon = id => expandedPokemonCatalog.byId[Number(id)] || null;
+pokeApi.safeMediaUrl = (url, fallback = '') => typeof url === 'string' &&
+  /^https:\/\/(?:raw\.githubusercontent\.com\/PokeAPI\/|sprites\.pokeapi\.co\/|raw\.github\.com\/PokeAPI\/)[^\s"'<>]+$/i.test(url) ? url : fallback;
+const pokemonApiUrl = /^https:\/\/pokeapi\.co\/api\/v2\/(?:pokemon|pokemon-species|evolution-chain)\/[a-z\d-]+\/?$/i;
+const moveApiUrl = /^https:\/\/pokeapi\.co\/api\/v2\/move\/[a-z\d-]+\/?$/i;
+const isSlug = value => typeof value === 'string' && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value);
 
 let PokemonClass = typeof Pokemon === 'function' ? Pokemon : null;
 if (!PokemonClass && typeof require !== 'undefined') {
@@ -49,33 +54,34 @@ if (typeof PokemonClass !== 'function') {
  */
 function convertPokeApiDetailToPokemon(pokeDetail) {
   const pokemon = new PokemonClass();
-  pokemon.number = pokeDetail.id;
+  pokemon.number = Number(pokeDetail.id);
+  if (!Number.isSafeInteger(pokemon.number) || pokemon.number < 1) throw new Error('ID de Pokémon inválido.');
+  if (!isSlug(pokeDetail.name)) throw new Error('Nome de Pokémon inválido.');
   pokemon.name = pokeDetail.name;
 
   // Mapeia o array de tipos da PokéAPI para um array simples de strings (ex: ['fire', 'flying'])
-  const types = pokeDetail.types.map((typeSlot) => typeSlot.type.name);
+  const types = pokeDetail.types.map(typeSlot => typeSlot.type.name).filter(isSlug);
+  if (!types.length) throw new Error('Tipo de Pokémon inválido.');
   const [type] = types; // Destructuring do JavaScript para pegar o primeiro tipo (tipo primário)
 
   pokemon.types = types;
   pokemon.type = type;
 
   // Seleciona a melhor imagem disponível (Artwork Oficial ou imagem padrão)
-  pokemon.photo =
-    pokeDetail.sprites.other['official-artwork'].front_default ||
-    pokeDetail.sprites.other['dream_world'].front_default ||
-    pokeDetail.sprites.front_default;
+  pokemon.photo = [pokeDetail.sprites?.other?.['official-artwork']?.front_default,
+    pokeDetail.sprites?.other?.dream_world?.front_default, pokeDetail.sprites?.front_default]
+    .map(url => pokeApi.safeMediaUrl(url)).find(Boolean) || '';
 
   // Imagem animada (Showdown sprite)
-  pokemon.animatedPhoto =
-    pokeDetail.sprites.other?.showdown?.front_default ||
-    pokeDetail.sprites.front_default;
+  pokemon.animatedPhoto = pokeApi.safeMediaUrl(pokeDetail.sprites?.other?.showdown?.front_default,
+    pokeApi.safeMediaUrl(pokeDetail.sprites?.front_default));
 
   // A PokéAPI retorna a altura em decímetros e o peso em hectogramas, dividimos por 10 para converter para m e kg
   pokemon.height = pokeDetail.height / 10;
   pokemon.weight = pokeDetail.weight / 10;
 
   // Extrai apenas os nomes das habilidades
-  pokemon.abilities = pokeDetail.abilities.map((abilitySlot) => abilitySlot.ability.name);
+  pokemon.abilities = pokeDetail.abilities.map(abilitySlot => abilitySlot.ability.name).filter(isSlug);
 
   // Mapeia lista de golpes candidatos disponíveis preservando metadata de version_group_details
   pokemon.moves = Array.isArray(pokeDetail.moves)
@@ -93,11 +99,12 @@ function convertPokeApiDetailToPokemon(pokeDetail) {
     : [];
 
   // Mapeia os atributos de status (HP, Ataque, etc.) e calcula o somatório total
-  const statsMap = {};
+  const statsMap = Object.create(null);
   let totalStats = 0;
   pokeDetail.stats.forEach((statObj) => {
-    statsMap[statObj.stat.name] = statObj.base_stat;
-    totalStats += statObj.base_stat;
+    const stat = Number(statObj.base_stat) || 0;
+    statsMap[statObj.stat.name] = stat;
+    totalStats += stat;
   });
 
   pokemon.stats = {
@@ -111,7 +118,7 @@ function convertPokeApiDetailToPokemon(pokeDetail) {
   };
 
   pokemon.speciesUrl = pokeDetail.species ? pokeDetail.species.url : '';
-  pokemon.cry = pokeDetail.cries ? (pokeDetail.cries.latest || pokeDetail.cries.legacy) : '';
+  pokemon.cry = pokeApi.safeMediaUrl(pokeDetail.cries?.latest || pokeDetail.cries?.legacy);
 
   return pokemon;
 }
@@ -130,6 +137,7 @@ pokeApi.getPokemonDetail = (pokemonOrUrl, signal = null) => {
   } else {
     url = `https://pokeapi.co/api/v2/pokemon/${pokemonOrUrl}`;
   }
+  if (!pokemonApiUrl.test(url)) return Promise.reject(new Error('Endereço de Pokémon inválido.'));
 
   const isValidSignal = (typeof AbortSignal !== 'undefined' && signal instanceof AbortSignal) || (signal && typeof signal.aborted === 'boolean');
   const fetchOptions = isValidSignal ? { signal } : {};
@@ -151,15 +159,26 @@ pokeApi.getPokemonDetail = (pokemonOrUrl, signal = null) => {
 pokeApi.getPokemons = (offset = 0, limit = 20) => {
   const url = `https://pokeapi.co/api/v2/pokemon?offset=${offset}&limit=${limit}`;
 
-  return fetch(url)
-    .then((response) => response.json())
-    .then((jsonBody) => jsonBody.results) // Obtém a lista inicial de nomes e URLs
-    .then((pokemons) => pokemons.map((pokemon) => pokeApi.getPokemonDetail(pokemon))) // Dispara uma requisição de detalhe para cada um
-    .then((detailRequests) => Promise.all(detailRequests)) // Aguarda todas as requisições paralelas finalizarem
-    .catch((error) => {
-      console.error('Erro ao buscar lista de pokemons:', error);
-      throw error;
+  return fetch(url).then(async response => {
+    if (!response.ok) throw new Error('Não foi possível carregar a lista de Pokémon.');
+    const { results } = await response.json();
+    if (!Array.isArray(results)) throw new Error('Lista de Pokémon inválida.');
+    const page = await pokeApi.getAvailableDetails(results);
+    if (page.failed.length === results.length && results.length) throw new Error('Os detalhes desta página estão indisponíveis.');
+    return Object.defineProperties(page.pokemon, {
+      pageLength: { value: results.length }, failed: { value: page.failed }
     });
+  });
+};
+
+pokeApi.getAvailableDetails = async (targets, getDetail = pokeApi.getPokemonDetail) => {
+  const details = await Promise.allSettled(targets.map(target => getDetail(target)));
+  const pokemon = [], failed = [];
+  details.forEach((result, index) => {
+    if (result.status === 'fulfilled' && result.value) pokemon.push(result.value);
+    else failed.push(targets[index]);
+  });
+  return { pokemon, failed };
 };
 
 /**
@@ -170,26 +189,30 @@ pokeApi.getPokemons = (offset = 0, limit = 20) => {
 pokeApi.getPokemonEvolutionChain = async (speciesUrl) => {
   if (!speciesUrl) return [];
   try {
+    if (!pokemonApiUrl.test(speciesUrl)) throw new Error('Endereço da espécie inválido.');
     // 1º Passo: Obter os dados da espécie para descobrir a URL da cadeia de evolução
     const speciesRes = await fetch(speciesUrl);
+    if (!speciesRes.ok) throw new Error('Espécie indisponível.');
     const speciesData = await speciesRes.json();
     
     if (!speciesData.evolution_chain?.url) return [];
+    if (!pokemonApiUrl.test(speciesData.evolution_chain.url)) throw new Error('Endereço da evolução inválido.');
 
     // 2º Passo: Obter a árvore de evolução
     const evoRes = await fetch(speciesData.evolution_chain.url);
+    if (!evoRes.ok) throw new Error('Evoluções indisponíveis.');
     const evoData = await evoRes.json();
 
     const chain = [];
-    let current = evoData.chain;
-
-    // 3º Passo: Percorrer a estrutura encadeada (Linked List) da árvore de evolução
-    while (current) {
+    function visit(current, parentId = null) {
+      if (!current?.species) return;
       const pokeIdMatch = current.species.url.match(/\/pokemon-species\/(\d+)\//);
-      const pokeId = pokeIdMatch ? pokeIdMatch[1] : null;
+      if (!pokeIdMatch) return;
+      const pokeId = Number(pokeIdMatch[1]);
 
       chain.push({
         id: pokeId,
+        parentId,
         name: current.species.name,
         minLevel: current.evolution_details?.[0]?.min_level || null,
         trigger: current.evolution_details?.[0]?.trigger?.name || null,
@@ -198,13 +221,14 @@ pokeApi.getPokemonEvolutionChain = async (speciesUrl) => {
           : ''
       });
 
-      current = current.evolves_to && current.evolves_to.length > 0 ? current.evolves_to[0] : null;
+      for (const child of current.evolves_to || []) visit(child, pokeId);
     }
+    visit(evoData.chain);
 
     return chain;
   } catch (err) {
     console.warn('Erro ao carregar cadeia de evolução:', err);
-    return [];
+    return null;
   }
 };
 
@@ -438,6 +462,7 @@ pokeApi.getMoveDetail = async (moveOrIdOrUrl) => {
   if (moveDetailCache.has(cacheKey)) {
     return moveDetailCache.get(cacheKey);
   }
+  if (!moveApiUrl.test(url)) throw new Error('Endereço de golpe inválido.');
 
   const response = await fetch(url);
   if (!response.ok) {
@@ -445,6 +470,9 @@ pokeApi.getMoveDetail = async (moveOrIdOrUrl) => {
   }
 
   const rawData = await response.json();
+  if (!isSlug(rawData.name) || !isSlug(rawData.type?.name) || !isSlug(rawData.damage_class?.name)) {
+    throw new Error('Dados de golpe inválidos.');
+  }
 
   let normalizedMove;
   try {

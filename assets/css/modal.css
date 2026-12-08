@@ -21,6 +21,28 @@
 .modal-overlay.active {
   opacity: 1;
   visibility: visible;
+  transition-property: opacity;
+}
+
+.evolution-tree,
+.evolution-tree ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.evolution-tree { width: 100%; }
+.evolution-tree ul {
+  display: grid;
+  margin-inline-start: .8rem;
+  padding-inline-start: .75rem;
+  border-inline-start: 1px solid var(--border-color);
+  gap: .25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-overlay,
+  .modal-container { transition: none; }
 }
 
 .modal-container {

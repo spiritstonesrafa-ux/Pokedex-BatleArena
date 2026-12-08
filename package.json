@@ -1,10 +1,11 @@
 {
   "name": "pokemon-battle-arena-pro",
   "version": "1.1.0",
-  "description": "Deterministic turn-based battle engine, tactical AI, campaign with 18 type masters, 24 themed arenas and Pokédex in Vanilla JavaScript with +650 automated tests.",
+  "description": "Deterministic turn-based battle engine, tactical AI, campaign with 18 type masters, themed arenas and Pokédex in Vanilla JavaScript.",
   "main": "assets/js/main.js",
   "scripts": {
-    "test": "node --test tests/**/*.test.js tests/**/**/*.test.js",
+    "test": "node --test",
+    "audit:catalogs": "node scripts/audit-catalogs.js",
     "test:ai": "node --test tests/battle/battle-ai.test.js",
     "test:engine": "node --test tests/battle/battle-engine.test.js",
     "test:campaign": "node --test tests/campaign/*.test.js",

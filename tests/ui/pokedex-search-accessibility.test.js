@@ -631,11 +631,12 @@ describe('FASE 1: BUSCA POKÉDEX & ACESSIBILIDADE DE TECLADO (IMPLEMENTAÇÃO RE
     // Botão de detalhes nativo dedicado
     assert.ok(cardHtml.includes('class="pokemon-card-action-btn"'));
     assert.ok(cardHtml.includes('aria-label="Ver detalhes de Pikachu"'));
-    assert.ok(cardHtml.includes('onclick="openPokemonDetails(25)"'));
+    assert.ok(cardHtml.includes('data-id="25"'));
+    assert.doesNotMatch(cardHtml, /onclick=/);
 
     // Botão de favoritos independente
     assert.ok(cardHtml.includes('class="fav-btn'));
-    assert.ok(cardHtml.includes('event.stopPropagation()'));
+    assert.ok(cardHtml.includes('aria-pressed="false"'));
 
     // Não aninhado
     const actionClose = cardHtml.indexOf('</button>');

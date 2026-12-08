@@ -927,7 +927,7 @@
         const targetMon = getActiveCombatant(state, defenderRole);
         const ballType = action.ball || action.ballType || 'pokeball';
 
-        if (state.isTrainerBattle || state.battleType === 'TRAINER' || state.battleType === 'GYM' || state.battleType === 'TRIAL') {
+        if (constants.P7.isTrainerEncounter(state)) {
           events.push({
             type: 'BALL_BLOCKED',
             actor: attackerRole,
@@ -951,7 +951,8 @@
         const curHp = Math.max(1, targetMon.currentHp || 1);
         const catchRate = targetMon.catchRate || 45;
         const a = Math.min(255, Math.floor(((3 * maxHp - 2 * curHp) * catchRate * ballMult) / (3 * maxHp)));
-        const roll = action.roll !== undefined ? action.roll : Math.floor(Math.random() * 256);
+        const roll = action.roll ?? 255;
+        if (!Number.isInteger(roll) || roll < 0 || roll > 255) throw new RangeError('Rolagem de captura inválida.');
         const success = ballType === 'masterball' || roll < a;
 
         if (success) {

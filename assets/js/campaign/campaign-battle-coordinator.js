@@ -27,7 +27,9 @@
     }
 
     async startPrepared(kind, id, teamIds, options) {
-      const config = this.manager.getBattleConfig(kind, id, teamIds, options);
+      const getConfig = () => this.manager.getBattleConfig(kind, id, teamIds, options);
+      const config = ['LEAGUE', 'TOWER'].includes(kind) && this.manager.withSaveLock
+        ? await this.manager.withSaveLock(getConfig) : getConfig();
       config.playerSketchMoves={...(this.manager.getSketchMovesForTeam?.(config.playerTeamIds)||{}),...(config.playerSketchMoves||{})};
       config.playerBattlePreferences = {...(this.manager.getBattlePreferencesForTeam?.(config.playerTeamIds)||{}),...(config.playerBattlePreferences||{})};
       config.playerMovePreferences = {...(this.manager.getMovePreferencesForTeam?.(config.playerTeamIds)||{}),...(config.playerMovePreferences||{})};

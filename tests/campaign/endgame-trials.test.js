@@ -583,7 +583,7 @@ test('PBA-015H Shadow presentation preserves reveal, makes Shadow dominant and r
   const view = fs.readFileSync(path.join(__dirname, '../../assets/js/campaign/campaign-view.js'), 'utf8');
   const campaignCss = fs.readFileSync(path.join(__dirname, '../../assets/css/campaign.css'), 'utf8');
   const battleCss = fs.readFileSync(path.join(__dirname, '../../assets/css/battle-arena.css'), 'utf8');
-  assert.match(view, /shadow-spotlight/);
+  assert.match(view, /campaign-preparation--shadow/);
   assert.match(view, /SHADOW SUPER TRAINER/);
   assert.match(view, /AURA SOMBRIA/);
   assert.match(view, /getSpecialTrainerVisual\('SHADOW'\)/);

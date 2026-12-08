@@ -1,13 +1,13 @@
 # Pokédex Pro + Pokémon Battle Arena
 
-[![Tests](https://img.shields.io/badge/Tests-651%2F651%20Passing-success?style=for-the-badge&logo=node.js&logoColor=white)](tests)
+[![Testes e catálogos](https://github.com/spiritstonesrafa-ux/Pokedex-BatleArena/actions/workflows/ci.yml/badge.svg)](https://github.com/spiritstonesrafa-ux/Pokedex-BatleArena/actions/workflows/ci.yml)
 [![Architecture](https://img.shields.io/badge/Architecture-Event--Driven%20Engine-blueviolet?style=for-the-badge)](docs/battle-architecture.md)
 [![JavaScript](https://img.shields.io/badge/Vanilla_JS-ES6%2B%20%7C%20No_Frameworks-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)](assets/js)
 [![Web Audio](https://img.shields.io/badge/Web_Audio_API-Procedural_Sound-FF5722?style=for-the-badge)](assets/js/presentation/sound-fx-player.js)
 [![A11y](https://img.shields.io/badge/A11y-ARIA%20%26%20Reduced_Motion-4CAF50?style=for-the-badge)](docs/PBA_016_PERFORMANCE_ACCESSIBILITY_AUDIT.md)
 [![License](https://img.shields.io/badge/License-MIT-black?style=for-the-badge)](LICENSE)
 
-> Uma plataforma web de Pokédex moderna e **Game Engine de batalha por turnos 3×3** com **SMART AI tática**, **Campanha com 18 Mestres de Tipo**, **24 Arenas Temáticas de Batalha**, síntese de som procedural em runtime e suíte rigorosa de **651 testes automatizados**.
+> Pokédex e arena web de batalhas por turnos com **SMART AI tática**, **Campanha com 18 Mestres de Tipo**, arenas temáticas, áudio procedural e mais de **4.800 testes automatizados**.
 
 ---
 
@@ -21,7 +21,7 @@
 > 1. **Game Engine Determinística ≠ Presentation Engine:** O motor de combate calcula dano, tipos, turnos e estados serializáveis de forma puramente lógica e desacoplada do DOM. A interface consome streams de eventos sem jamais alterar HP/PP diretamente.
 > 2. **SMART AI Tática:** IA adversária que calcula dano esperado, precisão ponderada, fraquezas duplas (4x), resistências, imunidades (0x), bônus STAB, trocas voluntárias e substituições inteligentes — com RNG injetável e zero trapaça.
 > 3. **Engenharia de Performance e Acessibilidade:** Payload de cards de campanha reduzido em 65,7% com entrega de thumbnails WebP, navegação completa por teclado, suporte nativo a `prefers-reduced-motion` e contratos WAI-ARIA.
-> 4. **Cultura de Testes:** **651 testes automatizados** executados via `npm test` com o test runner nativo do Node.js (`node:test`) em ~7 segundos.
+> 4. **Testes automatizados** com o executor nativo do Node.js e auditorias dos catálogos.
 
 ---
 
@@ -32,8 +32,9 @@
 git clone https://github.com/spiritstonesrafa-ux/Pokedex-BatleArena.git
 cd Pokedex-BatleArena
 
-# 2. Execute a suíte com 651 testes automatizados
+# 2. Execute os testes e as auditorias com Node.js 26
 npm test
+npm run audit:catalogs
 
 # 3. Testes específicos por subsistema
 npm run test:ai        # Validação dos 43 gates da IA Tática
@@ -73,7 +74,7 @@ Desafio DIO de Pokédex
   → Presentation Engine: VFX para 18 tipos, áudio procedural e câmera
   → Campanha com 18 Mestres, Endgame e Shadow Final Stand
   → Hardening contínuo de A11y, Performance WebP e 575 Testes
-  → 24 Arenas Temáticas (18 Mestres, 4 Trials, Super & Shadow Bosses) e 651 Testes
+  → Arenas temáticas, provas opcionais e desafios pós-Shadow
 ```
 
 ## Funcionalidades principais
@@ -92,7 +93,9 @@ A apresentação é orientada por eventos: a regra de combate produz eventos est
 
 O modo Campaign é uma jornada persistente: draft inicial, elenco que cresce por recompensas e capturas selvagens opcionais, insígnias e **18 Mestres**, um para cada tipo Pokémon. Cada Mestre possui apresentação com arte de treinador criada especificamente para esta experiência de portfólio.
 
-Os encontros selvagens das três primeiras regiões oferecem três pontos de exploração em cada mapa, até três capturas por ponto, raridade visível antes da luta, escolha de explorar novamente, captura com Poké Bola e efeitos sonoros opcionais que respeitam o mudo do jogo. Há 5% de chance-base de encontrar um lendário ou mítico não reservado às recompensas finais. O modo de movimento reduzido evita a espera da animação.
+Os encontros selvagens das três primeiras regiões oferecem três pontos de exploração por mapa, até três capturas por ponto e raridade visível antes da luta. A raridade especial tem peso-base de 10% antes dos filtros do ponto e inclui lendários e míticos que não estão reservados às recompensas finais. Captura e fuga são ações exclusivas de encontros selvagens. O movimento reduzido evita a espera pela caminhada no mapa.
+
+Em **Backup da campanha**, abaixo do conteúdo da aba Campanha, exporte ou restaure o progresso em JSON. O jogo sinaliza falhas de gravação e informa quando outra aba tem um save mais recente.
 
 Depois do circuito, o endgame inclui as provas **Legendary**, **Mythical**, **Titans** e **Celestial**, o **Super Trainer**, uma falsa conclusão e o verdadeiro desafio contra o **Shadow Super Trainer**. O confronto final aplica Shadow Aura e culmina no **Shadow Final Stand**, seguido pelo True Ending.
 
@@ -140,6 +143,8 @@ Para detalhes, consulte a [arquitetura da Battle Arena](docs/battle-architecture
 
 ## Performance e acessibilidade
 
+A abertura da Pokédex carrega seus módulos, Meu Time e Perfil. O motor, os catálogos de combate e a apresentação da arena carregam ao abrir Batalha ou Campanha.
+
 A entrega de arte dos cards da Campaign foi medida em cenário controlado: o Campaign Home passou de **7.558.275 bytes** para **2.589.922 bytes** de transferência de assets de treinador, redução de **65,7%** naquele cenário. Foram adicionadas 18 thumbnails WebP para os cards dos Mestres; retratos PNG de alta resolução permanecem nas superfícies maiores de preparação, recompensa e batalha. Para os cards visíveis de Aster e Kael, a amostra caiu de 4.994.905 para 26.552 bytes (99,5%) — isso descreve a entrega desses assets, não uma alegação de velocidade global do site.
 
 Fluxos críticos foram validados em 360×700, 390×844, 412×915 e 1366×768, sem overflow horizontal. A experiência inclui foco visível, controles semânticos, estados `aria-pressed`, barras de HP acessíveis, gerenciamento de foco em diálogos, alvos mobile de toque, verificação em zoom de 200% e suporte a `prefers-reduced-motion`. A navegação por teclado dos fluxos de perfil e troca foi homologada em navegador real. Uma avaliação com leitor de tela real ainda não foi realizada.
@@ -148,7 +153,7 @@ A evidência completa está em [Performance & Accessibility Audit](docs/PBA_016_
 
 ## Testes automatizados
 
-Na versão v1.1.0, a suíte contém **651 testes aprovados**, **0 falhas**, **0 cancelados**, em **21 suítes**. Os testes cobrem Battle Engine, Type Chart, sistema de golpes, trocas, AI, Presentation Engine, VFX/áudio/câmera, catálogo das 24 arenas temáticas, ciclo de vida de partículas, Battle Session, Campaign e regressões estruturais de acessibilidade e performance.
+O GitHub Actions executa `npm test` e `npm run audit:catalogs` em Windows e Linux. A primeira checagem cobre regras, IA, apresentação, Pokédex e progresso. A segunda verifica a consistência dos catálogos de Pokémon, habilidades e golpes, incluindo a hidratação offline.
 
 No PowerShell, execute a suíte completa com:
 

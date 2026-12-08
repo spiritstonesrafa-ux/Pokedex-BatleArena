@@ -120,6 +120,10 @@
       return Math.floor(this.rng() * 3) + 1;
     }
 
+    rollCapture() {
+      return Math.floor(this.rng() * 256);
+    }
+
     rollPsywave() {
       const roll=this.psywaveSequence?.length?Number(this.psywaveSequence.shift()):50+Math.floor(this.rng()*101);
       if(!Number.isInteger(roll)||roll<50||roll>150)throw new Error('Rolagem Psywave inválida.');

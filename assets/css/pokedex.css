@@ -355,3 +355,10 @@
     padding: 0.2rem 0.5rem;
   }
 }
+.catalog-recovery:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .65rem;
+  margin: .75rem 0;
+}

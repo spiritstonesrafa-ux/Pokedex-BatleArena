@@ -1,6 +1,83 @@
 (function(){
  let C,Store,Catalog,Visuals;if(typeof module!=='undefined'&&module.exports){C=require('./campaign-constants.js');Store=require('./campaign-store.js');Catalog=require('./campaign-catalog.js');Visuals=require('./campaign-trainer-visuals.js')}else{C=window.PBACampaign;Store=window.PBACampaign.CampaignStore;Catalog=window.PBACampaign;Visuals=window.PBACampaign}
- class CampaignManager{constructor(store=Store){this.store=store;this.data=store.load();this.listeners=[]} notify(e){this.listeners.forEach(f=>f(e,this.getState()))} onChange(f){if(typeof f==='function')this.listeners.push(f)} save(e){this.data=this.store.save(this.data);this.notify(e);return this.getState()} getState(){return JSON.parse(JSON.stringify(this.data))} getRosterIds(){const d=this.data;return [...new Set([...d.startingRosterIds,...Catalog.MASTERS.map(m=>d.challenges[m.challengeId]?.rewardPokemonId).filter(Boolean),d.superTrainer.rewardPokemonId].filter(Boolean))]} getRoster(){return this.getRosterIds().map(Catalog.byId).filter(Boolean)} getBadgeCount(){return Catalog.MASTERS.filter(m=>this.data.challenges[m.challengeId]?.badgeEarned).length} isStarted(){return this.data.startingRosterIds.length===C.START_SIZE} start(ids){if(this.isStarted())return{ok:false,reason:'IMMUTABLE'};const clean=[...new Set((ids||[]).map(Number))].filter(x=>Catalog.DRAFT.some(p=>p.id===x));if(clean.length!==C.START_SIZE)return{ok:false,reason:'REQUIRES_SIX'};if(Catalog.MASTERS.some(m=>m.team.every(p=>clean.includes(p.id))))return{ok:false,reason:'MASTER_REWARD_CONFLICT'};this.data=this.store.getDefaultState();this.data.startingRosterIds=clean;this.data.status=C.CAMPAIGN_STATUS.ACTIVE;this.data.startedAt=new Date().toISOString();this.save('STARTED');return{ok:true}} reset(){this.data=this.store.reset();this.notify('RESET');return this.getState()} getMaster(id){return Catalog.MASTERS.find(m=>m.challengeId===id)||null} canChallenge(kind,id){if(!this.isStarted()||this.data.pendingReward)return false;if(kind==='MASTER')return !!this.getMaster(id);if(kind==='SUPER')return this.getBadgeCount()===18&&this.getRosterIds().length===24&&!this.data.superTrainer.defeated;if(kind==='SHADOW')return this.data.status===C.CAMPAIGN_STATUS.SHADOW_AVAILABLE&&!this.data.shadowTrainer.defeated;return false} getBattleConfig(kind,id,teamIds){if(!this.canChallenge(kind,id))throw new Error('Desafio indisponível.');const team=[...new Set((teamIds||[]).map(Number))];if(team.length!==3||team.some(x=>!this.getRosterIds().includes(x)))throw new Error('Escolha exatamente três Pokémon do elenco da campanha.');let enemy,meta,modifiers={};if(kind==='MASTER'){const m=this.getMaster(id);enemy=m.team.map(x=>x.id);meta={mode:'CAMPAIGN',kind,id,opponentName:`${m.trainerName} — ${m.trainerTitle}`,opponentTrainer:Visuals.getMasterVisual(m.challengeId)}}else if(kind==='SUPER'){enemy=Catalog.SUPER_TEAM.map(x=>x.id);meta={mode:'CAMPAIGN',kind,opponentName:'Super Treinador',opponentTrainer:Visuals.getSpecialTrainerVisual('SUPER')}}else{enemy=Catalog.SHADOW_TEAM.map(x=>x.id);modifiers={SHADOW_AURA:true};meta={mode:'CAMPAIGN',kind,opponentName:'Desafio Final',opponentTrainer:Visuals.getSpecialTrainerVisual('SHADOW'),modifiers}}return{playerTeamIds:team,enemyTeamIds:enemy,metadata:meta,modifiers}} recordBattle(result){const {battleId,kind,id,winner}=result||{};if(typeof battleId!=='string'||this.data.processedBattleIds.includes(battleId))return{processed:false,duplicate:true};this.data.processedBattleIds.push(battleId);this.data.processedBattleIds=this.data.processedBattleIds.slice(-C.MAX_PROCESSED);if(kind==='MASTER'){const r=this.data.challenges[id]||{attempts:0,badgeEarned:false,rewardPokemonId:null,rewardBattleId:null};r.attempts++;this.data.challenges[id]=r;if(winner==='player'&&!r.badgeEarned){r.badgeEarned=true;r.rewardBattleId=battleId;this.data.pendingReward={kind:'MASTER',challengeId:id,candidates:this.getMaster(id).team.map(x=>x.id)}}}else if(kind==='SUPER'){this.data.superTrainer.attempts++;if(winner==='player'&&!this.data.superTrainer.defeated){this.data.superTrainer.defeated=true;this.data.pendingReward={kind:'SUPER',challengeId:null,candidates:Catalog.SUPER_TEAM.map(x=>x.id)};this.data.status=C.CAMPAIGN_STATUS.SUPER_REWARD_PENDING;this.data.superTrainer.victorySeen=false}}else if(kind==='SHADOW'){this.data.shadowTrainer.attempts++;if(winner==='player'){this.data.shadowTrainer.defeated=true;this.data.shadowTrainer.battleId=battleId;this.data.status=C.CAMPAIGN_STATUS.COMPLETED}}this.save('BATTLE_RECORDED');return{processed:true,pendingReward:this.data.pendingReward}}acknowledgeSuperVictory(){if(this.data.status!==C.CAMPAIGN_STATUS.SUPER_REWARD_PENDING)return false;this.data.superTrainer.victorySeen=true;this.save('SUPER_VICTORY_SEEN');return true}acknowledgeShadowReveal(){if(!this.data.shadowTrainer.revealed||this.data.shadowTrainer.revealSeen)return false;this.data.shadowTrainer.revealSeen=true;this.save('SHADOW_REVEAL_SEEN');return true} getRewardCandidates(){const p=this.data.pendingReward;if(!p)return[];const owned=new Set(this.getRosterIds());return p.candidates.map(id=>({id,owned:owned.has(id),selectable:!owned.has(id)}))} claimReward(pokemonId){const p=this.data.pendingReward,id=Number(pokemonId);if(!p||!p.candidates.includes(id))return{ok:false,reason:'INVALID_REWARD'};if(this.getRosterIds().includes(id)&&!(p.kind==='SUPER'&&p.candidates.every(x=>this.getRosterIds().includes(x))))return{ok:false,reason:'ALREADY_OWNED'};if(p.kind==='MASTER'){const r=this.data.challenges[p.challengeId];r.rewardPokemonId=id;if(this.getBadgeCount()===18)this.data.status=C.CAMPAIGN_STATUS.SUPER_AVAILABLE}else{this.data.superTrainer.rewardPokemonId=id;this.data.status=C.CAMPAIGN_STATUS.SHADOW_AVAILABLE;this.data.shadowTrainer.revealed=true;this.data.shadowTrainer.revealSeen=false}this.data.pendingReward=null;this.save('REWARD_CLAIMED');return{ok:true}} }
+ class CampaignManager {
+    constructor(store = Store) {
+      this.store = store;
+      this.listeners = [];
+      this.reloadSave(false);
+    }
+
+    notify(event, failure) {
+      this.listeners.forEach(listener => listener(event, this.getState(), failure));
+    }
+
+    onChange(listener) {
+      if (typeof listener === 'function') this.listeners.push(listener);
+    }
+
+    getState() {
+      return JSON.parse(JSON.stringify(this.data));
+    }
+
+    withSaveLock(operation) {
+      const locks = typeof window !== 'undefined' ? window.navigator?.locks : null;
+      return locks?.request ? locks.request('campaign.progress', operation) : operation();
+    }
+
+    reloadSave(notify = true) {
+      const snapshot = this.store.readSnapshot?.();
+      this.data = snapshot ? snapshot.data : this.store.load();
+      this.storageRevision = snapshot?.raw;
+      this.persistedSave = this.getState();
+      if (notify) this.notify('SAVE_RELOADED');
+      return this.getState();
+    }
+
+    commitSave(data, event) {
+      try {
+        if (this.store.writeSnapshot) {
+          const snapshot = this.store.writeSnapshot(data, this.storageRevision);
+          this.storageRevision = snapshot.raw;
+          this.data = snapshot.data;
+        } else {
+          this.data = data === null ? this.store.reset() : this.store.save(data);
+        }
+      } catch (error) {
+        this.data = JSON.parse(JSON.stringify(this.persistedSave));
+        throw error;
+      }
+      this.persistedSave = this.getState();
+      this.notify(event);
+      return this.getState();
+    }
+
+    save(event) {
+      if (this.battleReceipt) this.applySketchChanges?.(this.battleReceipt);
+      return this.commitSave(this.data, event);
+    }
+
+    exportSave() {
+      return JSON.stringify(this.persistedSave, null, 2);
+    }
+
+    importSave(text) {
+      let raw;
+      try {
+        raw = JSON.parse(text);
+      } catch {
+        return { ok: false, reason: 'INVALID_SAVE' };
+      }
+      const imported = this.store.sanitize?.(raw);
+      if (!imported || Number(raw?.version) !== C.VERSION ||
+          !Array.isArray(raw.startingRosterIds) ||
+          (raw.startingRosterIds.length > 0 && imported.startingRosterIds.length !== C.START_SIZE)) {
+        return { ok: false, reason: 'INVALID_SAVE' };
+      }
+      this.commitSave(imported, 'SAVE_IMPORTED');
+      return { ok: true };
+    }
+
+    getRosterIds(){const d=this.data;return [...new Set([...d.startingRosterIds,...Catalog.MASTERS.map(m=>d.challenges[m.challengeId]?.rewardPokemonId).filter(Boolean),d.superTrainer.rewardPokemonId].filter(Boolean))]} getRoster(){return this.getRosterIds().map(Catalog.byId).filter(Boolean)} getBadgeCount(){return Catalog.MASTERS.filter(m=>this.data.challenges[m.challengeId]?.badgeEarned).length} isStarted(){return this.data.startingRosterIds.length===C.START_SIZE} start(ids){if(this.isStarted())return{ok:false,reason:'IMMUTABLE'};const clean=[...new Set((ids||[]).map(Number))].filter(x=>Catalog.DRAFT.some(p=>p.id===x));if(clean.length!==C.START_SIZE)return{ok:false,reason:'REQUIRES_SIX'};if(Catalog.MASTERS.some(m=>m.team.every(p=>clean.includes(p.id))))return{ok:false,reason:'MASTER_REWARD_CONFLICT'};this.data=this.store.getDefaultState();this.data.startingRosterIds=clean;this.data.status=C.CAMPAIGN_STATUS.ACTIVE;this.data.startedAt=new Date().toISOString();this.save('STARTED');return{ok:true}} reset(){return this.commitSave(null,'RESET')} getMaster(id){return Catalog.MASTERS.find(m=>m.challengeId===id)||null} canChallenge(kind,id){if(!this.isStarted()||this.data.pendingReward)return false;if(kind==='MASTER')return !!this.getMaster(id);if(kind==='SUPER')return this.getBadgeCount()===18&&this.getRosterIds().length===24&&!this.data.superTrainer.defeated;if(kind==='SHADOW')return this.data.status===C.CAMPAIGN_STATUS.SHADOW_AVAILABLE&&!this.data.shadowTrainer.defeated;return false} getBattleConfig(kind,id,teamIds){if(!this.canChallenge(kind,id))throw new Error('Desafio indisponível.');const team=[...new Set((teamIds||[]).map(Number))];if(team.length!==3||team.some(x=>!this.getRosterIds().includes(x)))throw new Error('Escolha exatamente três Pokémon do elenco da campanha.');let enemy,meta,modifiers={};if(kind==='MASTER'){const m=this.getMaster(id);enemy=m.team.map(x=>x.id);meta={mode:'CAMPAIGN',kind,id,opponentName:`${m.trainerName} — ${m.trainerTitle}`,opponentTrainer:Visuals.getMasterVisual(m.challengeId)}}else if(kind==='SUPER'){enemy=Catalog.SUPER_TEAM.map(x=>x.id);meta={mode:'CAMPAIGN',kind,opponentName:'Super Treinador',opponentTrainer:Visuals.getSpecialTrainerVisual('SUPER')}}else{enemy=Catalog.SHADOW_TEAM.map(x=>x.id);modifiers={SHADOW_AURA:true};meta={mode:'CAMPAIGN',kind,opponentName:'Desafio Final',opponentTrainer:Visuals.getSpecialTrainerVisual('SHADOW'),modifiers}}return{playerTeamIds:team,enemyTeamIds:enemy,metadata:meta,modifiers}} recordBattle(result){const {battleId,kind,id,winner}=result||{};if(typeof battleId!=='string'||this.data.processedBattleIds.includes(battleId))return{processed:false,duplicate:true};this.data.processedBattleIds.push(battleId);this.data.processedBattleIds=this.data.processedBattleIds.slice(-C.MAX_PROCESSED);if(kind==='MASTER'){const r=this.data.challenges[id]||{attempts:0,badgeEarned:false,rewardPokemonId:null,rewardBattleId:null};r.attempts++;this.data.challenges[id]=r;if(winner==='player'&&!r.badgeEarned){r.badgeEarned=true;r.rewardBattleId=battleId;this.data.pendingReward={kind:'MASTER',challengeId:id,candidates:this.getMaster(id).team.map(x=>x.id)}}}else if(kind==='SUPER'){this.data.superTrainer.attempts++;if(winner==='player'&&!this.data.superTrainer.defeated){this.data.superTrainer.defeated=true;this.data.pendingReward={kind:'SUPER',challengeId:null,candidates:Catalog.SUPER_TEAM.map(x=>x.id)};this.data.status=C.CAMPAIGN_STATUS.SUPER_REWARD_PENDING;this.data.superTrainer.victorySeen=false}}else if(kind==='SHADOW'){this.data.shadowTrainer.attempts++;if(winner==='player'){this.data.shadowTrainer.defeated=true;this.data.shadowTrainer.battleId=battleId;this.data.status=C.CAMPAIGN_STATUS.COMPLETED}}this.save('BATTLE_RECORDED');return{processed:true,pendingReward:this.data.pendingReward}}acknowledgeSuperVictory(){if(this.data.status!==C.CAMPAIGN_STATUS.SUPER_REWARD_PENDING)return false;this.data.superTrainer.victorySeen=true;this.save('SUPER_VICTORY_SEEN');return true}acknowledgeShadowReveal(){if(!this.data.shadowTrainer.revealed||this.data.shadowTrainer.revealSeen)return false;this.data.shadowTrainer.revealSeen=true;this.save('SHADOW_REVEAL_SEEN');return true} getRewardCandidates(){const p=this.data.pendingReward;if(!p)return[];const owned=new Set(this.getRosterIds());return p.candidates.map(id=>({id,owned:owned.has(id),selectable:!owned.has(id)}))} claimReward(pokemonId){const p=this.data.pendingReward,id=Number(pokemonId);if(!p||!p.candidates.includes(id))return{ok:false,reason:'INVALID_REWARD'};if(this.getRosterIds().includes(id)&&!(p.kind==='SUPER'&&p.candidates.every(x=>this.getRosterIds().includes(x))))return{ok:false,reason:'ALREADY_OWNED'};if(p.kind==='MASTER'){const r=this.data.challenges[p.challengeId];r.rewardPokemonId=id;if(this.getBadgeCount()===18)this.data.status=C.CAMPAIGN_STATUS.SUPER_AVAILABLE}else{this.data.superTrainer.rewardPokemonId=id;this.data.status=C.CAMPAIGN_STATUS.SHADOW_AVAILABLE;this.data.shadowTrainer.revealed=true;this.data.shadowTrainer.revealSeen=false}this.data.pendingReward=null;this.save('REWARD_CLAIMED');return{ok:true}} }
  const trialDefinition={...Catalog.POSTGAME_TRIALS,MEWTWO_TRIAL:{key:'mewtwo',name:'Desafio Mewtwo',team:Catalog.MEWTWO_TRIAL_TEAM},LEGENDARY_TRIAL:{key:'legendary',name:'Prova da Resistência',team:Catalog.LEGENDARY_TRIAL_TEAM},MYTHICAL_TRIAL:{key:'mythical',name:'Prova das Sombras',team:Catalog.MYTHICAL_TRIAL_TEAM},TITANS_TRIAL:{key:'titans',name:'Prova das Chamas',team:Catalog.TITANS_TRIAL_TEAM},CELESTIAL_TRIAL:{key:'celestial',name:'Prova Celestial',team:Catalog.CELESTIAL_TRIAL_TEAM}};
  const previousRoster=CampaignManager.prototype.getRosterIds,previousCanChallenge=CampaignManager.prototype.canChallenge,previousBattle=CampaignManager.prototype.getBattleConfig,previousRecord=CampaignManager.prototype.recordBattle,previousCandidates=CampaignManager.prototype.getRewardCandidates,previousClaim=CampaignManager.prototype.claimReward;
  const trials=function(manager){if(!manager.data.endgameTrials)manager.data.endgameTrials={legendary:{completed:false,rewardClaimed:false,rewardPokemonId:null,attempts:0},mythical:{completed:false,rewardClaimed:false,rewardPokemonId:null,attempts:0},titans:{completed:false,rewardClaimed:false,rewardPokemonId:null,attempts:0},celestial:{completed:false,rewardClaimed:false,rewardPokemonId:null,attempts:0}};for(const d of Object.values(trialDefinition))if(!manager.data.endgameTrials[d.key])manager.data.endgameTrials[d.key]={completed:false,rewardClaimed:false,rewardPokemonId:null,attempts:0};return manager.data.endgameTrials};
@@ -206,12 +283,52 @@
 (function(){
 const Manager=typeof module!=='undefined'&&module.exports?module.exports.CampaignManager:window.PBACampaign.CampaignManager;
 const Rules=typeof module!=='undefined'&&module.exports?require('../battle/battle-constants.js'):window.PBABattle;
-const previous=Manager.prototype.recordBattle;
 Manager.prototype.getSketchMovesForTeam=function(ids){const result={};if((ids||[]).includes(235)&&this.getRosterIds().includes(235)&&Rules.P8.canSketch(Rules,this.data.sketchMoves?.[235]))result[235]=this.data.sketchMoves[235];return result;};
-Manager.prototype.applySketchChanges=function(receipt){if(this.data.processedBattleIds.includes(receipt.battleId)&&['player','enemy'].includes(receipt.winner)&&Array.isArray(receipt.sketchChanges)&&this.getRosterIds().includes(235)){
+Manager.prototype.applySketchChanges=function(receipt){if(receipt&&this.data.processedBattleIds.includes(receipt.battleId)&&['player','enemy'].includes(receipt.winner)&&Array.isArray(receipt.sketchChanges)&&this.getRosterIds().includes(235)){
 const learned=receipt.sketchChanges.filter(n=>n.role==='player'&&n.pokemonId===235&&Number.isInteger(n.moveId)&&Rules.P8.canSketch(Rules,n.moveId)).at(-1);
 if(learned){this.data.sketchMoves||={};this.data.sketchMoves[235]=learned.moveId;delete this.data.movePreferences?.[235];return true;}}return false;};
-Manager.prototype.recordBattle=function(receipt){const result=previous.call(this,receipt);if(result?.processed&&this.applySketchChanges(receipt))this.save('SKETCH_LEARNED');return result;};
 })();
 
 (function(){const node=typeof module!=='undefined'&&module.exports;const facilities=node?require('./campaign-facilities'):window.PBACampaign.CampaignFacilities;facilities.installManager(node?module.exports.CampaignManager:window.PBACampaign.CampaignManager);})();
+
+(function () {
+  const Manager = typeof module !== 'undefined' && module.exports ? module.exports.CampaignManager : window.PBACampaign.CampaignManager;
+
+  Manager.guardWrites = function (operations) {
+    for (const [name, onFailure] of Object.entries(operations)) {
+      const operation = Manager.prototype[name];
+      Manager.prototype[name] = function (...args) {
+        const previousReceipt = this.battleReceipt;
+        if (name === 'recordBattle') this.battleReceipt = args[0];
+        try {
+          return operation.apply(this, args);
+        } catch (error) {
+          if (!['SAVE_CONFLICT', 'SAVE_UNAVAILABLE'].includes(error.reason)) throw error;
+          this.notify('SAVE_FAILED', error);
+          return onFailure(error);
+        } finally {
+          this.battleReceipt = previousReceipt;
+        }
+      };
+    }
+  };
+
+  const rejectChange = error => ({ ok: false, reason: error.reason, message: error.message });
+  const keepCurrent = () => false;
+  Manager.guardWrites({
+    start: rejectChange,
+    reset: keepCurrent,
+    importSave: rejectChange,
+    recordBattle: error => ({ processed: false, reason: error.reason, message: error.message }),
+    claimReward: rejectChange,
+    acknowledgeSuperVictory: keepCurrent,
+    acknowledgeShadowReveal: keepCurrent,
+    acknowledgeShadowReinforcements: keepCurrent,
+    setMovePreference: rejectChange,
+    resetMovePreference: rejectChange,
+    setBattlePreference: rejectChange,
+    resetBattlePreference: rejectChange,
+    startFacilityRun: rejectChange,
+    abandonFacilityRun: keepCurrent
+  });
+})();

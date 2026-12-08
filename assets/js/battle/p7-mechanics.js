@@ -1250,9 +1250,16 @@ function handleFaint(s,faintedRole,faintedMon,C,events){
  }
 }
 
+function isTrainerEncounter(state) {
+ if (state?.metadata?.mode === 'CAMPAIGN') return state.metadata.kind !== 'WILD';
+ if (state?.metadata?.mode === 'QUICK') return true;
+ if (state?.isTrainerBattle === true || ['TRAINER', 'GYM', 'TRIAL'].includes(state?.battleType)) return true;
+ return state?.isTrainerBattle !== false && state?.battleType !== 'WILD' && state?.version === 2;
+}
+
 function canEscape(s,r){
  if(!s)return {canEscape:true};
- if(s.isTrainerBattle||s.battleType==='TRAINER'||s.battleType==='GYM'||s.battleType==='TRIAL'){
+ if(isTrainerEncounter(s)){
   return {canEscape:false,reason:'TRAINER_BATTLE'};
  }
  const mon=get(s,r);
@@ -1291,6 +1298,6 @@ function checkHoneyGather(s,winnerRole,C,events){
  }
 }
 
-const api=Object.freeze({activeMons,berriesBlocked,canEscape,checkHoneyGather,refreshBerries,pressureCost,directKO,legalMove,mustStruggle,secondary,Data,abilityNames,items,moves,definitions,statusMoves,weatherMoves,terrainMoves,ability,hasEffectiveAbility,held,ignoringItem,ignored,defenderAbility,natural,defaultAbility,normalizeAbility,normalizeItem,validatePreference,fieldWeather,setWeather,setTerrain,grounded,sync,start,enter,leave,stat,priority,statusImmune,moveType,power,damageMultiplier,accuracy,instantCharge,consume,removable,isParadox,takeItem,checkItem,tryHit,survive,contact,checkSynchronize,statusAction,afterHit,afterMove,earlyResidual,endTurn,isConvertedByAbility,isTypeChangerExempt,originalMoveType,canActivateProtean,activateProtean,canActivateColorChange,activateColorChange,handleFaint,hasNeutralizingGas,checkTrace,checkTraceAll,gasEndsCheck,unsuppressibleAbilities,untraceableAbilities,unoverwritableAbilities,unswappableAbilities,noReceiverAbilities,modifyStages,checkOpportunist,checkPrimordialWeatherEnds,isPrimordialWeather});
+const api=Object.freeze({activeMons,berriesBlocked,isTrainerEncounter,canEscape,checkHoneyGather,refreshBerries,pressureCost,directKO,legalMove,mustStruggle,secondary,Data,abilityNames,items,moves,definitions,statusMoves,weatherMoves,terrainMoves,ability,hasEffectiveAbility,held,ignoringItem,ignored,defenderAbility,natural,defaultAbility,normalizeAbility,normalizeItem,validatePreference,fieldWeather,setWeather,setTerrain,grounded,sync,start,enter,leave,stat,priority,statusImmune,moveType,power,damageMultiplier,accuracy,instantCharge,consume,removable,isParadox,takeItem,checkItem,tryHit,survive,contact,checkSynchronize,statusAction,afterHit,afterMove,earlyResidual,endTurn,isConvertedByAbility,isTypeChangerExempt,originalMoveType,canActivateProtean,activateProtean,canActivateColorChange,activateColorChange,handleFaint,hasNeutralizingGas,checkTrace,checkTraceAll,gasEndsCheck,unsuppressibleAbilities,untraceableAbilities,unoverwritableAbilities,unswappableAbilities,noReceiverAbilities,modifyStages,checkOpportunist,checkPrimordialWeatherEnds,isPrimordialWeather});
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else if(typeof window!=='undefined')window.PBAP7Mechanics=api;
 })();

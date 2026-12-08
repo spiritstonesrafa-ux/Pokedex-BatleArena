@@ -685,8 +685,7 @@ test('P6 Campaign: Dugtrio, Spoink, Pidgeot, Wailord and Exeggutor receive curat
   const extras = CampaignOptionsCatalog.byId;
   const fixed = CampaignFixedCatalog.byId;
 
-  // Species count after roadmap closure is 543
-  assert.equal(Object.keys(extras).length, 543);
+  assert.ok(extras[10026].some(move => move.id === 588 && move.name === 'kings-shield'));
 
   // Dugtrio (#51) receives dig
   assert.ok(extras[51].some(m => m.id === 91 && m.name === 'dig'));

@@ -21,27 +21,13 @@
        FOLHAS DE ESTILO (CSS MODULAR)
        ==================================================================== -->
   <link rel="stylesheet" href="assets/css/reset.css">   <!-- Variáveis de cores e reset padrão -->
-  <link rel="stylesheet" href="assets/css/global.css">  <!-- Layout, cabeçalho e controles -->
-  <link rel="stylesheet" href="assets/css/pokedex.css"> <!-- Grid e cards de Pokémon -->
-  <link rel="stylesheet" href="assets/css/modal.css">   <!-- Janela modal de detalhes -->
-  <link rel="stylesheet" href="assets/css/battle-animations.css?v=20261101-duo-vfx2"> <!-- Animações de Pokémon (PBA-009) -->
-  <link rel="stylesheet" href="assets/css/move-vfx.css"> <!-- Efeitos Visuais de Golpes (PBA-010) -->
-  <link rel="stylesheet" href="assets/css/status-vfx.css?v=20261101-status1"> <!-- Efeitos Visuais de Condições de Batalha -->
-  <link rel="stylesheet" href="assets/css/battle-camera.css"> <!-- Câmera e Impacto de Batalha (PBA-012) -->
-  <link rel="stylesheet" href="assets/css/battle-arena.css"> <!-- Arena e Interface de Batalha (PBA-013) -->
-  <link rel="stylesheet" href="assets/css/type-arena.css"> <!-- Sistema de Arenas por Tipo (PBA-018A) -->
+  <link rel="stylesheet" href="assets/css/global.css?v=audit-1">  <!-- Layout, cabeçalho e controles -->
+  <link rel="stylesheet" href="assets/css/pokedex.css?v=audit-1"> <!-- Grid e cards de Pokémon -->
+  <link rel="stylesheet" href="assets/css/modal.css?v=audit-1">   <!-- Janela modal de detalhes -->
   <link rel="stylesheet" href="assets/css/trainer-profile.css"> <!-- Perfil do Treinador (PBA-014) -->
-  <link rel="stylesheet" href="assets/css/campaign.css?v=journey-1">
-  <link rel="stylesheet" href="assets/css/campaign-map.css?v=journey-1">
-  <link rel="stylesheet" href="assets/css/campaign-wild.css">
-  <link rel="stylesheet" href="assets/css/cinematic-dialogue.css">
-  <link rel="stylesheet" href="assets/css/shadow-arrival.css?v=1">
-  <link rel="stylesheet" href="assets/css/campaign-facilities.css?v=20261102-facilities">
-  <link rel="stylesheet" href="assets/css/trial-arrival.css?v=20261102-tactical-trials">
 
   <!-- Favicon SVG (Ícone da aba do navegador) -->
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%23EE1515'/><path d='M2 50 A48 48 0 0 0 98 50 Z' fill='%23FFFFFF'/><path d='M2 50 L98 50' stroke='%23222224' stroke-width='8'/><circle cx='50' cy='50' r='16' fill='%23222224'/><circle cx='50' cy='50' r='10' fill='%23FFFFFF'/></svg>">
-  <link rel="stylesheet" href="assets/css/doubles-battle.css?v=20261101-duo-vfx2">
 </head>
 <body>
 
@@ -77,7 +63,7 @@
 
       <!-- Navegação Principal entre Módulos -->
       <nav class="app-nav" aria-label="Navegação entre Módulos">
-        <button id="navPokedexBtn" class="nav-tab active" data-tab="pokedex">
+        <button id="navPokedexBtn" class="nav-tab active" aria-current="page" data-tab="pokedex">
           <i class="fa-solid fa-book-open"></i>
           <span>Pokédex</span>
         </button>
@@ -175,6 +161,10 @@
         <div class="stats-summary">
           <span id="resultCount">Carregando Pokémon...</span>
         </div>
+        <div id="catalogRecovery" class="catalog-recovery" hidden>
+          <p id="catalogRecoveryMessage" role="status"></p>
+          <button id="catalogRecoveryRetry" type="button" class="btn-clear-filter">Tentar novamente</button>
+        </div>
 
         <!-- Lista ordenada onde os cards dinâmicos serão inseridos pelo JS -->
         <ol id="pokemonList" class="pokemons-grid">
@@ -191,6 +181,8 @@
       </main>
     </div>
 
+    <p id="gameLoadStatus" class="game-load-status" role="status" hidden></p>
+
     <!-- MÓDULO 2: GERENCIADOR DE EQUIPE (Team Builder - PBA-002) -->
     <section id="teamView" class="view-panel" style="display: none;" aria-label="Meu Time Pokémon">
       <!-- Preenchido dinamicamente via assets/js/team/team-ui.js -->
@@ -202,6 +194,17 @@
     </section>
 
     <section id="campaignView" class="view-panel" style="display: none;" aria-label="Circuito dos Mestres"></section>
+    <aside id="campaignSaveTools" class="campaign-shell" aria-label="Arquivo de progresso" hidden>
+      <details>
+        <summary>Backup da campanha</summary>
+        <p>Guarde um arquivo do seu progresso para restaurá-lo em outro navegador.</p>
+        <button id="campaignSaveExport" type="button" class="campaign-secondary">Exportar save</button>
+        <button id="campaignSaveImport" type="button" class="campaign-secondary">Importar save</button>
+        <input id="campaignSaveFile" type="file" accept=".json,application/json" hidden>
+      </details>
+      <p id="campaignSaveStatus" role="status" aria-live="polite"></p>
+      <button id="campaignSaveReload" type="button" class="campaign-secondary" hidden>Carregar save mais recente</button>
+    </aside>
 
     <!-- MÓDULO 4: PERFIL DO TREINADOR (PBA-014) -->
     <section id="profileView" class="view-panel" style="display: none;" aria-label="Perfil do Treinador">
@@ -210,7 +213,7 @@
 
     <!-- 4. MODAL FLUTUANTE (Detalhes, Atributos de Batalha e Evolução) -->
     <div id="modalOverlay" class="modal-overlay" aria-hidden="true">
-      <div class="modal-container" id="pokemonModal" role="dialog" aria-modal="true" aria-labelledby="modalPokemonName">
+      <div class="modal-container" id="pokemonModal" role="dialog" aria-modal="true" aria-labelledby="modalPokemonName" tabindex="-1">
         <div id="modalDynamicContent">
           <!-- Preenchido dinamicamente ao clicar em qualquer Pokémon -->
         </div>
@@ -230,114 +233,131 @@
        ==================================================================== -->
   <script src="assets/js/expanded-pokemon-catalog.js?v=expanded-1"></script>
   <script src="assets/js/pokemon-model.js"></script>
-  <script src="assets/js/poke-api.js?v=expanded-1"></script>
+  <script src="assets/js/poke-api.js?v=audit-1"></script>
   <script src="assets/js/team/team-store.js"></script>
   <script src="assets/js/team/team-manager.js"></script>
-  <script src="assets/js/team/team-ui.js"></script>
-  <script src="assets/js/battle/p4-secondary-catalog.js"></script>
-  <script src="assets/js/battle/p5-mechanics.js"></script>
-  <script src="assets/js/battle/p7-pokemon-data.js"></script>
+  <script src="assets/js/team/team-ui.js?v=audit-1"></script>
+  <script src="assets/js/trainer/trainer-store.js"></script>
+  <script src="assets/js/trainer/trainer-manager.js"></script>
+  <script src="assets/js/trainer/trainer-ui.js?v=audit-1"></script>
+  <template id="gameAssets">
+    <link rel="stylesheet" href="assets/css/battle-animations.css?v=20261101-duo-vfx2"> <!-- Animações de Pokémon (PBA-009) -->
+    <link rel="stylesheet" href="assets/css/move-vfx.css"> <!-- Efeitos Visuais de Golpes (PBA-010) -->
+    <link rel="stylesheet" href="assets/css/status-vfx.css?v=20261101-status1"> <!-- Efeitos Visuais de Condições de Batalha -->
+    <link rel="stylesheet" href="assets/css/battle-camera.css"> <!-- Câmera e Impacto de Batalha (PBA-012) -->
+    <link rel="stylesheet" href="assets/css/battle-arena.css"> <!-- Arena e Interface de Batalha (PBA-013) -->
+    <link rel="stylesheet" href="assets/css/type-arena.css"> <!-- Sistema de Arenas por Tipo (PBA-018A) -->
+    <link rel="stylesheet" href="assets/css/campaign.css?v=audit-1">
+    <link rel="stylesheet" href="assets/css/campaign-map.css?v=journey-1">
+    <link rel="stylesheet" href="assets/css/campaign-wild.css">
+    <link rel="stylesheet" href="assets/css/cinematic-dialogue.css">
+    <link rel="stylesheet" href="assets/css/shadow-arrival.css?v=1">
+    <link rel="stylesheet" href="assets/css/campaign-facilities.css?v=20261102-facilities">
+    <link rel="stylesheet" href="assets/css/trial-arrival.css?v=20261102-tactical-trials">
+    <link rel="stylesheet" href="assets/css/doubles-battle.css?v=20261101-duo-vfx2">
+    <script src="assets/js/battle/p4-secondary-catalog.js"></script>
+    <script src="assets/js/battle/p5-mechanics.js"></script>
+    <script src="assets/js/battle/p7-pokemon-data.js"></script>
     <script src="assets/js/battle/move-completion.js"></script>
     <script src="assets/js/battle/critical-mechanics.js"></script>
     <script src="assets/js/battle/p8-special.js"></script>
     <script src="assets/js/battle/p8-mechanics.js"></script>
-    <script src="assets/js/battle/p7-mechanics.js?v=20261101-boss-abilities"></script>
+    <script src="assets/js/battle/p7-mechanics.js?v=audit-1"></script>
     <script src="assets/js/battle/p6-mechanics.js"></script>
     <script src="assets/js/battle/ability-registry.js?v=20261102-h0-h1a"></script>
     <script src="assets/js/battle/move-flags.js?v=20261102-h0-h1a"></script>
     <script src="assets/js/battle/battle-constants.js?v=20261101-learnsets"></script>
-  <script src="assets/js/battle/pokemon-learnsets.js"></script>
-  <script src="assets/js/battle/battle-stat-normalizer.js"></script>
-  <script src="assets/js/battle/type-chart.js"></script>
-  <script src="assets/js/battle/type-effectiveness.js"></script>
-  <script src="assets/js/battle/battle-modifier-resolver.js"></script>
-  <script src="assets/js/battle/move-model.js"></script>
-  <script src="assets/js/battle/damage-calculator.js"></script>
-  <script src="assets/js/battle/turn-manager.js"></script>
-  <script src="assets/js/battle/doubles-battle.js?v=20261101-boss-abilities"></script>
-    <script src="assets/js/battle/battle-engine.js?v=20261101-boss-abilities"></script>
-  <script src="assets/js/battle/battle-evaluator.js?v=20261101-boss-abilities"></script>
-  <script src="assets/js/battle/battle-ai.js?v=20261101-boss-abilities"></script>
-  <script src="assets/js/presentation/battle-presentation-constants.js"></script>
-  <script src="assets/js/presentation/battle-presentation-adapter.js"></script>
-  <script src="assets/js/presentation/battle-presentation-scheduler.js"></script>
-  <script src="assets/js/presentation/battle-presentation-mapper.js?v=20261102-residual-damage"></script>
-  <script src="assets/js/presentation/battle-presentation-engine.js?v=battle-music-1"></script>
-  <script src="assets/js/presentation/animation/pokemon-animation-constants.js"></script>
-  <script src="assets/js/presentation/animation/pokemon-animation-registry.js?v=20261101-duo-vfx2"></script>
-  <script src="assets/js/presentation/animation/pokemon-animation-controller.js?v=20261101-duo-vfx2"></script>
-  <script src="assets/js/presentation/animation/pokemon-animation-dom-adapter.js"></script>
-  <script src="assets/js/vfx/move-vfx-constants.js"></script>
-  <script src="assets/js/vfx/move-vfx-resolver.js"></script>
-  <script src="assets/js/vfx/move-vfx-registry.js?v=20261101-duo-vfx2"></script>
-  <script src="assets/js/vfx/move-vfx-dom-renderer.js?v=20261101-duo-vfx2"></script>
-  <script src="assets/js/vfx/move-vfx-controller.js"></script>
-  <script src="assets/js/audio/battle-audio-constants.js"></script>
-  <script src="assets/js/audio/audio-context-manager.js"></script>
-  <script src="assets/js/audio/audio-mixer.js"></script>
-  <script src="assets/js/audio/procedural-sfx.js"></script>
-  <script src="assets/js/audio/battle-audio-resolver.js"></script>
-  <script src="assets/js/audio/battle-audio-controller.js?v=20261101-postgame"></script>
-  <script src="assets/js/audio/battle-audio-adapter.js"></script>
-  <script src="assets/js/camera/battle-camera-constants.js"></script>
-  <script src="assets/js/camera/battle-camera-resolver.js"></script>
-  <script src="assets/js/camera/battle-camera-registry.js"></script>
-  <script src="assets/js/camera/battle-camera-controller.js"></script>
-  <script src="assets/js/camera/battle-camera-dom-adapter.js"></script>
-  <script src="assets/js/presentation/status-vfx/pokemon-status-vfx-constants.js"></script>
-  <script src="assets/js/presentation/status-vfx/pokemon-status-vfx-controller.js"></script>
-  <script src="assets/js/ui/battle-ui-adapter.js?v=20261101-boss-abilities"></script>
-  <script src="assets/js/presentation/composite-battle-dom-adapter.js?v=20261102-residual-damage"></script>
-  <script src="assets/js/battle-session/battle-session-constants.js"></script>
-  <script src="assets/js/battle-session/battle-random-source.js"></script>
-  <script src="assets/js/campaign/campaign-battle-fallback-catalog.js?v=20261102-tactical-trials"></script>
-  <script src="assets/js/battle-session/battle-team-hydrator.js?v=20261101-learnsets"></script>
-  <script src="assets/js/battle-session/quick-battle-roster.js"></script>
-  <script src="assets/js/battle-session/quick-battle-rotation-store.js"></script>
-  <script src="assets/js/battle-session/quick-battle-opponent-selector.js"></script>
-  <script src="assets/js/battle-session/battle-opponent-factory.js"></script>
-  <script src="assets/js/battle-session/battle-session-controller.js?v=20261102-facilities"></script>
-  <script src="assets/js/campaign/campaign-trainer-visuals.js"></script>
-  <script src="assets/js/campaign/trainer-avatar-view.js"></script>
-  <script src="assets/js/arena/type-arena-constants.js"></script>
-  <script src="assets/js/arena/type-arena-registry.js?v=20261102-facilities"></script>
-  <script src="assets/js/arena/type-arena-controller.js"></script>
-  <script src="assets/js/ui/doubles-battle-view.js?v=20261102-facilities"></script>
-  <script src="assets/js/ui/battle-view.js?v=journey-1"></script>
-  <script src="assets/js/trainer/trainer-store.js"></script>
-  <script src="assets/js/trainer/trainer-manager.js"></script>
-  <script src="assets/js/trainer/trainer-ui.js"></script>
-  <script src="assets/js/campaign/campaign-constants.js?v=20261102-facilities"></script>
-  <script src="assets/js/campaign/campaign-draft-ids.js?v=20261102-tactical-trials"></script>
-  <script src="assets/js/campaign/campaign-pokemon-catalog.js?v=20261102-tactical-trials"></script>
-  <script src="assets/js/campaign/campaign-wild-special-catalog.js"></script>
-  <script src="assets/js/campaign/campaign-catalog.js?v=20261102-tactical-trials"></script>
-  <script src="assets/js/campaign/campaign-wild-encounters.js?v=20261102-post-shadow-rarity"></script>
-  <script src="assets/js/campaign/campaign-wild-audio.js"></script>
-  <script src="assets/js/campaign/campaign-fixed-battle-catalog.js?v=20261102-tactical-trials"></script>
-  <script src="assets/js/campaign/campaign-move-options-catalog.js"></script>
-  <script src="assets/js/campaign/campaign-move-options.js?v=20261101-learnsets"></script>
-  <script src="assets/js/campaign/campaign-type-guide.js"></script>
-  <script src="assets/js/campaign/campaign-facilities.js?v=20261102-facilities"></script>
-  <script src="assets/js/campaign/campaign-store.js?v=20261102-facilities"></script>
-  <script src="assets/js/campaign/campaign-manager.js?v=20261102-facilities"></script>
-  <script src="assets/js/campaign/campaign-wild-manager.js?v=expanded-1"></script>
-  <script src="assets/js/campaign/cinematic-dialogue-catalog.js"></script>
-  <script src="assets/js/campaign/cinematic-dialogue.js?v=dialogue-music-1"></script>
-  <script src="assets/js/campaign/trial-arrival.js?v=20261102-facilities"></script>
-  <script src="assets/js/campaign/campaign-battle-coordinator.js?v=20261102-facilities"></script>
-  <script src="assets/js/campaign/campaign-map-catalog.js?v=20261102-facilities"></script>
-  <script src="assets/js/campaign/campaign-map-model.js?v=20261102-facilities"></script>
-  <script src="assets/js/campaign/campaign-fullscreen.js"></script>
-  <script src="assets/js/campaign/campaign-map-view.js?v=journey-1"></script>
-  <script src="assets/js/campaign/campaign-journey.js?v=1"></script>
-  <script src="assets/js/campaign/campaign-view.js?v=journey-1"></script>
-  <script src="assets/js/campaign/campaign-matchup-guide.js?v=20261101-postgame"></script>
-  <script src="assets/js/campaign/campaign-facilities-view.js?v=20261102-facilities"></script>
-  <script src="assets/js/campaign/campaign-move-customization.js?v=20261102-facilities"></script>
-    <script src="assets/js/campaign/campaign-battle-customization.js?v=20261102-facilities"></script>
-  <script src="assets/js/campaign/campaign-wild-view.js?v=20261102-post-shadow-rarity"></script>
-  <script src="assets/js/campaign/shadow-arrival.js?v=1"></script>
-  <script src="assets/js/main.js?v=journey-1"></script>
+    <script src="assets/js/battle/pokemon-learnsets.js"></script>
+    <script src="assets/js/battle/battle-stat-normalizer.js"></script>
+    <script src="assets/js/battle/type-chart.js"></script>
+    <script src="assets/js/battle/type-effectiveness.js"></script>
+    <script src="assets/js/battle/battle-modifier-resolver.js"></script>
+    <script src="assets/js/battle/move-model.js"></script>
+    <script src="assets/js/battle/damage-calculator.js"></script>
+    <script src="assets/js/battle/turn-manager.js"></script>
+    <script src="assets/js/battle/doubles-battle.js?v=20261101-boss-abilities"></script>
+    <script src="assets/js/battle/battle-engine.js?v=audit-1"></script>
+    <script src="assets/js/battle/battle-evaluator.js?v=20261101-boss-abilities"></script>
+    <script src="assets/js/battle/battle-ai.js?v=20261101-boss-abilities"></script>
+    <script src="assets/js/presentation/battle-presentation-constants.js"></script>
+    <script src="assets/js/presentation/battle-presentation-adapter.js"></script>
+    <script src="assets/js/presentation/battle-presentation-scheduler.js"></script>
+    <script src="assets/js/presentation/battle-presentation-mapper.js?v=20261102-residual-damage"></script>
+    <script src="assets/js/presentation/battle-presentation-engine.js?v=battle-music-1"></script>
+    <script src="assets/js/presentation/animation/pokemon-animation-constants.js"></script>
+    <script src="assets/js/presentation/animation/pokemon-animation-registry.js?v=20261101-duo-vfx2"></script>
+    <script src="assets/js/presentation/animation/pokemon-animation-controller.js?v=20261101-duo-vfx2"></script>
+    <script src="assets/js/presentation/animation/pokemon-animation-dom-adapter.js"></script>
+    <script src="assets/js/vfx/move-vfx-constants.js"></script>
+    <script src="assets/js/vfx/move-vfx-resolver.js"></script>
+    <script src="assets/js/vfx/move-vfx-registry.js?v=20261101-duo-vfx2"></script>
+    <script src="assets/js/vfx/move-vfx-dom-renderer.js?v=20261101-duo-vfx2"></script>
+    <script src="assets/js/vfx/move-vfx-controller.js"></script>
+    <script src="assets/js/audio/battle-audio-constants.js"></script>
+    <script src="assets/js/audio/audio-context-manager.js"></script>
+    <script src="assets/js/audio/audio-mixer.js"></script>
+    <script src="assets/js/audio/procedural-sfx.js"></script>
+    <script src="assets/js/audio/battle-audio-resolver.js"></script>
+    <script src="assets/js/audio/battle-audio-controller.js?v=20261101-postgame"></script>
+    <script src="assets/js/audio/battle-audio-adapter.js"></script>
+    <script src="assets/js/camera/battle-camera-constants.js"></script>
+    <script src="assets/js/camera/battle-camera-resolver.js"></script>
+    <script src="assets/js/camera/battle-camera-registry.js"></script>
+    <script src="assets/js/camera/battle-camera-controller.js"></script>
+    <script src="assets/js/camera/battle-camera-dom-adapter.js"></script>
+    <script src="assets/js/presentation/status-vfx/pokemon-status-vfx-constants.js"></script>
+    <script src="assets/js/presentation/status-vfx/pokemon-status-vfx-controller.js"></script>
+    <script src="assets/js/ui/battle-ui-adapter.js?v=20261101-boss-abilities"></script>
+    <script src="assets/js/presentation/composite-battle-dom-adapter.js?v=20261102-residual-damage"></script>
+    <script src="assets/js/battle-session/battle-session-constants.js"></script>
+    <script src="assets/js/battle-session/battle-random-source.js?v=audit-1"></script>
+    <script src="assets/js/campaign/campaign-battle-fallback-catalog.js?v=20261102-tactical-trials"></script>
+    <script src="assets/js/battle-session/battle-team-hydrator.js?v=20261101-learnsets"></script>
+    <script src="assets/js/battle-session/quick-battle-roster.js"></script>
+    <script src="assets/js/battle-session/quick-battle-rotation-store.js"></script>
+    <script src="assets/js/battle-session/quick-battle-opponent-selector.js"></script>
+    <script src="assets/js/battle-session/battle-opponent-factory.js"></script>
+    <script src="assets/js/battle-session/battle-session-controller.js?v=audit-1"></script>
+    <script src="assets/js/campaign/campaign-trainer-visuals.js"></script>
+    <script src="assets/js/campaign/trainer-avatar-view.js"></script>
+    <script src="assets/js/arena/type-arena-constants.js"></script>
+    <script src="assets/js/arena/type-arena-registry.js?v=20261102-facilities"></script>
+    <script src="assets/js/arena/type-arena-controller.js"></script>
+    <script src="assets/js/ui/doubles-battle-view.js?v=20261102-facilities"></script>
+    <script src="assets/js/ui/battle-view.js?v=audit-1"></script>
+    <script src="assets/js/campaign/campaign-constants.js?v=20261102-facilities"></script>
+    <script src="assets/js/campaign/campaign-draft-ids.js?v=20261102-tactical-trials"></script>
+    <script src="assets/js/campaign/campaign-pokemon-catalog.js?v=20261102-tactical-trials"></script>
+    <script src="assets/js/campaign/campaign-wild-special-catalog.js"></script>
+    <script src="assets/js/campaign/campaign-catalog.js?v=20261102-tactical-trials"></script>
+    <script src="assets/js/campaign/campaign-wild-encounters.js?v=20261102-post-shadow-rarity"></script>
+    <script src="assets/js/campaign/campaign-wild-audio.js"></script>
+    <script src="assets/js/campaign/campaign-fixed-battle-catalog.js?v=20261102-tactical-trials"></script>
+    <script src="assets/js/campaign/campaign-move-options-catalog.js?v=audit-1"></script>
+    <script src="assets/js/campaign/campaign-move-options.js?v=20261101-learnsets"></script>
+    <script src="assets/js/campaign/campaign-type-guide.js"></script>
+    <script src="assets/js/campaign/campaign-facilities.js?v=20261102-facilities"></script>
+    <script src="assets/js/campaign/campaign-store.js?v=audit-1"></script>
+    <script src="assets/js/campaign/campaign-manager.js?v=audit-1"></script>
+    <script src="assets/js/campaign/campaign-save-tools.js"></script>
+    <script src="assets/js/campaign/campaign-wild-manager.js?v=audit-1"></script>
+    <script src="assets/js/campaign/cinematic-dialogue-catalog.js"></script>
+    <script src="assets/js/campaign/cinematic-dialogue.js?v=dialogue-music-1"></script>
+    <script src="assets/js/campaign/trial-arrival.js?v=20261102-facilities"></script>
+    <script src="assets/js/campaign/campaign-battle-coordinator.js?v=audit-1"></script>
+    <script src="assets/js/campaign/campaign-map-catalog.js?v=20261102-facilities"></script>
+    <script src="assets/js/campaign/campaign-map-model.js?v=20261102-facilities"></script>
+    <script src="assets/js/campaign/campaign-fullscreen.js"></script>
+    <script src="assets/js/campaign/campaign-map-view.js?v=journey-1"></script>
+    <script src="assets/js/campaign/campaign-journey.js?v=1"></script>
+    <script src="assets/js/campaign/campaign-view.js?v=audit-1"></script>
+    <script src="assets/js/campaign/campaign-matchup-guide.js?v=20261101-postgame"></script>
+    <script src="assets/js/campaign/campaign-facilities-view.js?v=audit-1"></script>
+    <script src="assets/js/campaign/campaign-move-customization.js?v=audit-1"></script>
+    <script src="assets/js/campaign/campaign-battle-customization.js?v=audit-1"></script>
+    <script src="assets/js/campaign/campaign-wild-view.js?v=audit-1"></script>
+    <script src="assets/js/campaign/shadow-arrival.js?v=1"></script>
+  </template>
+  <script src="assets/js/main.js?v=audit-1"></script>
 </body>
 </html>

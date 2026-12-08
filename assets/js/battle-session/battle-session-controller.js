@@ -890,7 +890,7 @@
 
       try {
         const turnActions = {
-          player: { type: 'THROW_BALL', ball: ballType, roll },
+          player: { type: 'THROW_BALL', ball: ballType, roll: roll ?? this.randomSource.rollCapture?.() ?? 255 },
           enemy: this.ai.chooseAction(this.battleState, 'enemy', { strategy: 'SMART' }).action
         };
         const turnResult = this.engine.resolveTurn(this.battleState, turnActions);
@@ -959,7 +959,13 @@
           const meta = this.sessionOptions?.metadata;
           if (campaign && meta?.mode === 'CAMPAIGN' && meta?.kind === 'WILD') {
             if (typeof campaign.recordWildEscape === 'function') {
-              campaign.recordWildEscape(this.currentBattleId || ('btl_' + Date.now()));
+              const state = campaign.getState?.();
+              this.pendingCampaignReceipt = {
+                campaign,
+                receipt: { kind: 'WILD', battleId: this.currentBattleId || ('btl_' + Date.now()) },
+                startedAt: state?.startedAt, encounterId: state?.wild?.active?.encounterId, escaped: true
+              };
+              await this.saveCampaignReceipt();
             } else if (typeof campaign.cancelWildEncounter === 'function') {
               campaign.cancelWildEncounter();
             }
@@ -1003,7 +1009,7 @@
           const meta = this.sessionOptions?.metadata;
           if (campaign && meta?.mode === 'CAMPAIGN') {
             const opponentPokemonId = meta.opponentPokemonId || (meta.id && Number.isInteger(Number(meta.id)) ? Number(meta.id) : null) || (Array.isArray(this.sessionOptions?.enemyTeamIds) && this.sessionOptions.enemyTeamIds.length === 1 ? Number(this.sessionOptions.enemyTeamIds[0]) : null);
-            campaign.recordBattle({
+            const receipt = {
               battleId: this.currentBattleId || ('btl_' + Date.now()),
               kind: meta.kind,
               id: meta.id,
@@ -1013,7 +1019,10 @@
               captured: Boolean(this.battleState?.capturedPokemon),
               capturedPokemon: this.battleState?.capturedPokemon || null,
               ballType: this.battleState?.lastBallType || this.battleState?.lastThrownBall || 'pokeball'
-            });
+            };
+            const state = campaign.getState?.();
+            this.pendingCampaignReceipt = { campaign, receipt, startedAt: state?.startedAt, encounterId: state?.wild?.active?.encounterId };
+            await this.saveCampaignReceipt();
           }
         } catch (err) { console.warn('Não foi possível registrar a progressão da campanha:', err); }
 
@@ -1068,6 +1077,30 @@
       }
 
       this.notifyState(BATTLE_UI_STATES.AWAITING_PLAYER_ACTION, { battleState: this.battleState });
+    }
+
+    async saveCampaignReceipt(reload = false) {
+      const pending = this.pendingCampaignReceipt;
+      if (!pending) return true;
+      const { campaign, receipt } = pending;
+      const attempt = () => {
+        if (reload) {
+          const state = campaign.reloadSave();
+          if (state.processedBattleIds.includes(receipt.battleId)) return { processed: false, duplicate: true };
+          if (state.startedAt !== pending.startedAt || state.pendingReward ||
+              (receipt.kind === 'WILD' && state.wild?.active?.encounterId !== pending.encounterId)) {
+            return { reason: 'STALE_RESULT', message: 'O save atual mudou e não aceita o resultado desta batalha.' };
+          }
+        }
+        return pending.escaped ? campaign.recordWildEscape(receipt.battleId) : campaign.recordBattle(receipt);
+      };
+      const result = campaign.withSaveLock ? await campaign.withSaveLock(attempt) : attempt();
+      if (['SAVE_CONFLICT', 'SAVE_UNAVAILABLE', 'STALE_RESULT'].includes(result?.reason)) {
+        pending.failure = result;
+        return false;
+      }
+      this.pendingCampaignReceipt = null;
+      return true;
     }
 
     /**
@@ -1138,6 +1171,7 @@
       this.battleState = null;
       this.uiState = BATTLE_UI_STATES.NO_TEAM;
       this.sessionOptions = null;
+      this.pendingCampaignReceipt = null;
     }
   }
 

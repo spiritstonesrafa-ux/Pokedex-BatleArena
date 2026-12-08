@@ -30,5 +30,5 @@ test('CP119–CP128 legacy active campaign keeps a formerly eligible canonical r
 });
 test('CP129–CP136 reward sources and view structure retain readable names and separated CTA',()=>{
   assert.deepEqual(K.MASTERS.find(m=>m.type==='water').team.map(p=>p.name),['lapras','milotic','gastrodon']);assert.deepEqual(K.MASTERS.find(m=>m.type==='normal').team.map(p=>p.name),['blissey','linoone','zangoose']);assert.deepEqual(K.MASTERS.find(m=>m.type==='fire').team.map(p=>p.name),['ninetales','arcanine','chandelure']);
-  const fs=require('node:fs'),path=require('node:path'),source=fs.readFileSync(path.join(__dirname,'../../assets/js/campaign/campaign-view.js'),'utf8'),css=fs.readFileSync(path.join(__dirname,'../../assets/css/campaign.css'),'utf8');assert.match(source,/GUIA DO TIPO/);assert.match(source,/Tipos secundários podem alterar essas relações\./);assert.match(css,/\.campaign-mon strong,\.campaign-mon small/);
+  const fs=require('node:fs'),path=require('node:path'),source=fs.readFileSync(path.join(__dirname,'../../assets/js/campaign/campaign-view.js'),'utf8'),css=fs.readFileSync(path.join(__dirname,'../../assets/css/campaign.css'),'utf8');assert.match(source,/Guia do tipo/);assert.match(source,/O tipo secundário de um Pokémon pode alterar essas relações\./);assert.match(css,/\.campaign-mon strong,\.campaign-mon small/);
 });

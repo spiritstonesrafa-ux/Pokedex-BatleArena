@@ -916,6 +916,11 @@ a:focus-visible {
   cursor: pointer;
   z-index: 2;
   padding: 0.5rem 0;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
   transition: transform var(--transition-fast);
 }
 
@@ -1291,4 +1296,10 @@ a:focus-visible {
 /* PBA-016C: campaign secondary actions meet normal-text contrast on dark surfaces. */
 .campaign-secondary {
   background: #4657d1 !important;
+}
+.game-load-status:not([hidden]) {
+  padding: .65rem 1rem;
+  margin: .75rem 0;
+  border: 1px solid var(--border-color);
+  border-radius: .75rem;
 }

@@ -247,16 +247,18 @@
       }
 
       const typesHtml = (companion.types || [companion.type || 'normal'])
+        .filter(t => typeof t === 'string' && /^[a-z]+$/.test(t))
         .map(t => `<span class="type-badge" style="background-color: var(--type-${t}, #777); font-size: 0.75rem;">${t}</span>`)
         .join('');
 
-      const imgSrc = companion.animatedPhoto || companion.photo || `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${companion.id}.png`;
+      const fallback = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${Number(companion.id)}.png`;
+      const imgSrc = root.pokeApi?.safeMediaUrl?.(companion.animatedPhoto || companion.photo, fallback) || fallback;
 
       return `
         <div class="companion-card">
           <div class="companion-info">
             <div class="companion-sprite-container">
-              <img src="${imgSrc}" alt="${this.escapeHtml(companion.name)}" class="companion-sprite" onerror="this.onerror=null; this.src='${companion.photo || ''}';">
+              <img src="${this.escapeHtml(imgSrc)}" alt="${this.escapeHtml(companion.name)}" class="companion-sprite" onerror="this.onerror=null; this.src='${fallback}';">
             </div>
             <div class="companion-details">
               <div class="companion-label"><i class="fa-solid fa-heart"></i> Pokémon Companheiro</div>
@@ -299,7 +301,7 @@
         const fallbackSrc = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`;
 
         const typesHtml = cached && Array.isArray(cached.types)
-          ? cached.types.map(t => `<span class="type-badge" style="font-size: 0.65rem; padding: 2px 6px;">${t}</span>`).join('')
+          ? cached.types.map(t => `<span class="type-badge" style="font-size: 0.65rem; padding: 2px 6px;">${this.escapeHtml(t)}</span>`).join('')
           : '';
 
         return `

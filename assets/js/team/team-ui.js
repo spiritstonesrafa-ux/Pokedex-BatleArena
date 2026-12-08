@@ -22,6 +22,17 @@ class TeamUI {
   init() {
     this.container = document.getElementById('teamView');
     if (!this.container) return;
+    this.container.addEventListener?.('click', event => {
+      const preview = event.target.closest?.('[data-team-preview]');
+      if (preview) window.openPokemonDetails(Number(preview.dataset.teamPreview));
+    });
+    this.container.addEventListener?.('error', event => {
+      const image = event.target;
+      const fallback = image.dataset?.fallbackSrc;
+      if (!fallback) return;
+      delete image.dataset.fallbackSrc;
+      if (image.src !== fallback) image.src = fallback;
+    }, true);
 
     if (this.manager) {
       this.manager.onChange(() => {
@@ -160,37 +171,36 @@ class TeamUI {
     const grid = document.getElementById('teamSlotsGrid');
     if (!grid) return;
 
-    const slotsHtml = [];
-
-    for (let slotIndex = 0; slotIndex < 3; slotIndex++) {
+    const slotsHtml = await Promise.all(Array.from({ length: 3 }, async (_, slotIndex) => {
       const pokemonId = teamIds[slotIndex];
       const isLead = slotIndex === 0;
-
-      if (pokemonId) {
-        try {
-          const pokemon = await this.getPokemon(pokemonId);
-          slotsHtml.push(this.renderOccupiedSlot(pokemon, slotIndex, teamIds.length, isLead));
-        } catch (err) {
-          slotsHtml.push(this.renderErrorSlot(pokemonId, slotIndex));
-        }
-      } else {
-        slotsHtml.push(this.renderEmptySlot(slotIndex));
+      if (!pokemonId) return this.renderEmptySlot(slotIndex);
+      try {
+        const pokemon = await this.getPokemon(pokemonId);
+        return this.renderOccupiedSlot(pokemon, slotIndex, teamIds.length, isLead);
+      } catch {
+        return this.renderErrorSlot(pokemonId, slotIndex);
       }
-    }
+    }));
 
-    grid.innerHTML = slotsHtml.join('');
+    if (document.getElementById('teamSlotsGrid') === grid) grid.innerHTML = slotsHtml.join('');
   }
 
   /**
    * Renderiza um slot ocupado com informações completas e botões de reordenação.
    */
   renderOccupiedSlot(pokemon, slotIndex, totalOccupied, isLead) {
-    const primaryType = pokemon.type || (pokemon.types && pokemon.types[0]) || 'normal';
+    const id = Number(pokemon.number);
+    const escapeText = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+    const name = escapeText(pokemon.name);
+    const sprite = `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;
+    const image = this.api?.safeMediaUrl?.(pokemon.animatedPhoto || pokemon.photo, sprite) || sprite;
+    const primaryType = [pokemon.type, pokemon.types?.[0]].find(type => typeof type === 'string' && /^[a-z]+$/.test(type)) || 'normal';
     const primaryColor = window.typeColors ? (window.typeColors[primaryType] || '#777') : '#777';
     const paddedId = `#${String(pokemon.number).padStart(3, '0')}`;
 
     const typesHtml = (pokemon.types || [primaryType])
-      .map(t => `<span class="type-badge" style="background-color: ${window.typeColors ? window.typeColors[t] : '#777'};">${t}</span>`)
+      .map(t => `<span class="type-badge" style="background-color: ${Object.hasOwn(window.typeColors || {}, t) ? window.typeColors[t] : '#777'};">${escapeText(t)}</span>`)
       .join('');
 
     const stats = pokemon.stats || { hp: 0, attack: 0, defense: 0, speed: 0, total: 0 };
@@ -204,17 +214,17 @@ class TeamUI {
           <span class="slot-pokemon-id">${paddedId}</span>
         </div>
 
-        <div class="slot-pokemon-preview" onclick="window.openPokemonDetails(${pokemon.number})" title="Ver detalhes de ${pokemon.name}">
-          <div class="slot-img-wrapper">
+        <button type="button" class="slot-pokemon-preview" data-team-preview="${id}" aria-label="Ver detalhes de ${name}">
+          <span class="slot-img-wrapper">
             <img class="slot-pokemon-img" 
-                 src="${pokemon.animatedPhoto || pokemon.photo}" 
-                 alt="${pokemon.name}" 
+                 src="${escapeText(image)}"
+                 alt=""
                  loading="lazy"
-                 onerror="this.src='https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${pokemon.number}.png'">
-          </div>
-          <h3 class="slot-pokemon-name">${pokemon.name}</h3>
-          <div class="slot-types">${typesHtml}</div>
-        </div>
+                 data-fallback-src="${sprite}">
+          </span>
+          <span class="slot-pokemon-name">${name}</span>
+          <span class="slot-types">${typesHtml}</span>
+        </button>
 
         <!-- Atributos Resumidos -->
         <div class="slot-stats-panel">
@@ -244,25 +254,25 @@ class TeamUI {
         <div class="slot-actions-bar">
           <div class="order-actions-group">
             <button class="order-btn" 
-                    onclick="teamUI.move(${pokemon.number}, 'left')" 
+                    onclick="teamUI.move(${id}, 'left')"
                     ${slotIndex === 0 ? 'disabled' : ''} 
                     title="Mover para frente (Slot ${slotIndex})"
-                    aria-label="Mover ${pokemon.name} para a esquerda">
+                    aria-label="Mover ${name} para a esquerda">
               <i class="fa-solid fa-arrow-left"></i>
             </button>
             <button class="order-btn" 
-                    onclick="teamUI.move(${pokemon.number}, 'right')" 
+                    onclick="teamUI.move(${id}, 'right')"
                     ${slotIndex === totalOccupied - 1 ? 'disabled' : ''} 
                     title="Mover para trás (Slot ${slotIndex + 2})"
-                    aria-label="Mover ${pokemon.name} para a direita">
+                    aria-label="Mover ${name} para a direita">
               <i class="fa-solid fa-arrow-right"></i>
             </button>
           </div>
 
           <button class="remove-slot-btn" 
-                  onclick="teamUI.remove(${pokemon.number})" 
+                  onclick="teamUI.remove(${id})"
                   title="Remover do time"
-                  aria-label="Remover ${pokemon.name} do time">
+                  aria-label="Remover ${name} do time">
             <i class="fa-solid fa-xmark"></i> Remover
           </button>
         </div>

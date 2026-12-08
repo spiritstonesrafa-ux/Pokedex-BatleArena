@@ -218,5 +218,16 @@
     return true;
   };
 
+  const rejectChange = error => ({ ok: false, reason: error.reason, message: error.message });
+  Manager.guardWrites({
+    beginWildEncounter: rejectChange,
+    cancelWildEncounter: () => false,
+    recordWildEscape: rejectChange,
+    recordBattle: error => ({ processed: false, reason: error.reason, message: error.message }),
+    prepareWildCollectionCapture: rejectChange,
+    attemptWildCapture: rejectChange,
+    acknowledgeWildResult: () => false
+  });
+
   if (typeof module !== 'undefined' && module.exports) module.exports = { CampaignManager: Manager };
 })();

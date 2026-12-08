@@ -306,7 +306,7 @@
 
       // Save item
       if (saveBtn) {
-        saveBtn.onclick = () => {
+        const save = () => {
           const selectedItem = select.value || null;
           const currentPref = view.manager.getBattlePreference(activeMonId);
           const response = view.manager.setBattlePreference(activeMonId, {
@@ -380,6 +380,7 @@
             }
           }
         };
+        saveBtn.onclick = () => view.manager.withSaveLock ? view.manager.withSaveLock(save) : save();
       }
 
       // Remove item
@@ -434,7 +435,7 @@
         anchor.insertAdjacentHTML('beforebegin', `<section class="campaign-equipment-editor campaign-desktop-loadout campaign-move-editor" aria-label="Habilidades e itens da equipe"><h3>Habilidades e itens</h3><p>Escolha a preparação da equipe. Itens consumidos em combate são restaurados ao iniciar outra batalha.</p>${rows}<p id="p7EquipmentError" role="alert"></p></section>`);
 
         this.container.querySelectorAll('[data-p7-save]').forEach(button => {
-          button.onclick = () => {
+          const save = () => {
             const id = Number(button.dataset.p7Save);
             const ability = this.container.querySelector(`[data-p7-ability="${id}"]`).value;
             const item = this.container.querySelector(`[data-p7-item="${id}"]`).value || null;
@@ -448,10 +449,12 @@
             });
             this.container.querySelector('#p7EquipmentError').textContent = response.ok ? 'Preparação salva.' : 'Não foi possível salvar esta preparação.';
           };
+          button.onclick = () => this.manager.withSaveLock ? this.manager.withSaveLock(save) : save();
         });
 
         this.container.querySelectorAll('[data-p7-reset]').forEach(button => {
-          button.onclick = () => this.manager.resetBattlePreference(Number(button.dataset.p7Reset));
+          const reset = () => this.manager.resetBattlePreference(Number(button.dataset.p7Reset));
+          button.onclick = () => this.manager.withSaveLock ? this.manager.withSaveLock(reset) : reset();
         });
       }
 

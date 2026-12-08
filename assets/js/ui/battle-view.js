@@ -920,9 +920,9 @@
             <!-- Painel de Ação do Jogador -->
             <div class="battle-action-panel ${isReplacementPending ? 'is-replacement-pending' : ''}">
               <div class="action-controls-row">
-                ${!battleState.isTrainerBattle ? `
-                <button id="btnEscape" class="btn-battle-action-secondary" type="button" ${isResolving ? 'disabled' : ''} onclick="if(window.battleSessionController) window.battleSessionController.submitPlayerEscape();" aria-label="Fugir da batalha" title="Fugir da batalha selvagem"><i class="fa-solid fa-person-running"></i> <span>FUGIR</span></button>
-                <button id="btnThrowBall" class="btn-battle-action-secondary" type="button" ${isResolving ? 'disabled' : ''} onclick="if(window.battleSessionController) window.battleSessionController.submitPlayerBall('pokeball');" aria-label="Lançar Pokébola" title="Lançar Pokébola"><i class="fa-solid fa-circle-dot"></i> <span>CAPTURAR</span></button>
+                ${!PowerRules.P7.isTrainerEncounter(battleState) ? `
+                <button id="btnEscape" class="btn-battle-action-secondary" type="button" ${isResolving || isReplacementPending ? 'disabled' : ''} onclick="if(window.battleSessionController) window.battleSessionController.submitPlayerEscape();" aria-label="Fugir da batalha" title="Fugir da batalha selvagem"><i class="fa-solid fa-person-running"></i> <span>FUGIR</span></button>
+                <button id="btnThrowBall" class="btn-battle-action-secondary" type="button" ${isResolving || isReplacementPending ? 'disabled' : ''} onclick="if(window.battleSessionController) window.battleSessionController.submitPlayerBall('pokeball');" aria-label="Lançar Pokébola" title="Lançar Pokébola"><i class="fa-solid fa-circle-dot"></i> <span>CAPTURAR</span></button>
                 ` : ''}
                 <button
                   id="btnOpenSwitch"
@@ -1215,6 +1215,7 @@
       const master = campaignBattle && campaignMeta.kind === 'MASTER' ? campaign?.getMaster?.(campaignMeta.id) : null;
       const earnedBadge = isVictory && master && reward?.kind === 'MASTER' && reward.challengeId === campaignMeta.id;
       const retryMaster = !isVictory && Boolean(master);
+      const unsaved = this.sessionController?.pendingCampaignReceipt;
       const title = earnedBadge ? master.badgeName : isVictory ? (campaignBattle && campaignMeta.kind === 'SUPER' ? 'SUPER TREINADOR DERROTADO!' : 'VITÓRIA!') : 'DERROTA!';
       let returnLabel = 'VOLTAR AO MAPA';
       if (campaignBattle && ['LEAGUE', 'TOWER'].includes(campaignMeta.kind)) returnLabel = 'VOLTAR À LIGA / TORRE';
@@ -1244,12 +1245,15 @@
             </p>
 
             <div class="battle-result-buttons-row">
-              ${retryMaster ? '<button id="btnCampaignRetry" class="btn-battle-action-primary" onclick="window.battleView?.returnToCampaign(true);"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i> AJUSTAR TRIO E TENTAR DE NOVO</button>' : ''}
-              ${campaignBattle ? `<button id="btnCampaignReturn" class="btn-battle-action-${retryMaster ? 'secondary' : 'primary'}" onclick="if(window.battleView) window.battleView.returnToCampaign();"><i class="fa-solid ${earnedBadge ? 'fa-award' : 'fa-arrow-left'}" aria-hidden="true"></i> ${returnLabel}</button>` : `<button id="btnRematch" class="btn-battle-action-primary" onclick="if(window.battleSessionController) window.battleSessionController.rematch();"><i class="fa-solid fa-rotate-right"></i> Jogar Novamente</button><button id="btnBackToBattle" class="btn-battle-action-secondary" onclick="if(window.battleView) window.battleView.returnToPreparation();"><i class="fa-solid fa-arrow-left"></i> Voltar</button>`}
+              ${unsaved ? '<p id="battleSaveStatus" role="alert"></p><button type="button" id="btnSaveBattleAgain" class="btn-battle-action-primary">Tentar salvar resultado</button>' : ''}
+              ${retryMaster && !unsaved ? '<button id="btnCampaignRetry" class="btn-battle-action-primary" onclick="window.battleView?.returnToCampaign(true);"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i> AJUSTAR TRIO E TENTAR DE NOVO</button>' : ''}
+              ${campaignBattle ? `<button id="btnCampaignReturn" ${unsaved ? 'disabled' : ''} class="btn-battle-action-${retryMaster ? 'secondary' : 'primary'}" onclick="if(window.battleView) window.battleView.returnToCampaign();"><i class="fa-solid ${earnedBadge ? 'fa-award' : 'fa-arrow-left'}" aria-hidden="true"></i> ${returnLabel}</button>` : `<button id="btnRematch" class="btn-battle-action-primary" onclick="if(window.battleSessionController) window.battleSessionController.rematch();"><i class="fa-solid fa-rotate-right"></i> Jogar Novamente</button><button id="btnBackToBattle" class="btn-battle-action-secondary" onclick="if(window.battleView) window.battleView.returnToPreparation();"><i class="fa-solid fa-arrow-left"></i> Voltar</button>`}
             </div>
           </div>
         </div>
       `;
+
+      if (unsaved) this.bindBattleSaveRetry(unsaved, () => this.renderResultView(state, data, battleState));
 
       // PBA — Diálogo Cinematográfico Pós-Combate (Mestres, Super e Shadow)
       if (campaignBattle && campaignMeta) {
@@ -1268,6 +1272,23 @@
       }
     }
 
+    bindBattleSaveRetry(pending, rerender) {
+      const status = this.container.querySelector('#battleSaveStatus');
+      const retry = this.container.querySelector('#btnSaveBattleAgain');
+      status.textContent = pending.failure?.message || 'O resultado ainda precisa ser salvo.';
+      retry.onclick = async () => {
+        retry.disabled = true;
+        try {
+          const reloaded = ['SAVE_CONFLICT', 'STALE_RESULT'].includes(pending.failure?.reason);
+          await this.sessionController.saveCampaignReceipt(reloaded);
+          rerender();
+        } catch (error) {
+          status.textContent = error.message;
+          retry.disabled = false;
+        }
+      };
+    }
+
     /**
      * Renderiza tela de encerramento por fuga bem-sucedida em batalhas selvagens.
      * @param {Object} [data={}]
@@ -1276,6 +1297,7 @@
     renderEscapedView(data = {}, battleState = null) {
       const campaignMeta = this.sessionController?.sessionOptions?.metadata;
       const campaignBattle = campaignMeta?.mode === 'CAMPAIGN';
+      const unsaved = this.sessionController?.pendingCampaignReceipt;
 
       this.closeModal();
       this.resetArena();
@@ -1292,14 +1314,16 @@
             </p>
 
             <div class="battle-result-buttons-row">
+              ${unsaved ? '<p id="battleSaveStatus" role="alert"></p><button type="button" id="btnSaveBattleAgain" class="btn-battle-action-primary">Tentar salvar resultado</button>' : ''}
               ${campaignBattle
-                ? `<button id="btnCampaignReturn" class="btn-battle-action-primary" onclick="if(window.battleView) window.battleView.returnToCampaign();"><i class="fa-solid fa-compass"></i> VOLTAR À EXPLORAÇÃO</button>`
+                ? `<button id="btnCampaignReturn" ${unsaved ? 'disabled' : ''} class="btn-battle-action-primary" onclick="if(window.battleView) window.battleView.returnToCampaign();"><i class="fa-solid fa-compass"></i> VOLTAR À EXPLORAÇÃO</button>`
                 : `<button id="btnBackToBattle" class="btn-battle-action-secondary" onclick="if(window.battleView) window.battleView.returnToPreparation();"><i class="fa-solid fa-arrow-left"></i> Voltar</button>`
               }
             </div>
           </div>
         </div>
       `;
+      if (unsaved) this.bindBattleSaveRetry(unsaved, () => this.renderEscapedView(data, battleState));
     }
 
     /**
