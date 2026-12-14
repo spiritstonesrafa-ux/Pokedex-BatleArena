@@ -1983,7 +1983,11 @@ function switchAppTab(tabName) {
 
 function showAppTab(tabName) {
   const isCampaignBattle = tabName === 'battle' && (window.battleSessionController?.sessionOptions?.metadata?.mode === 'CAMPAIGN' || window.campaignBattleCoordinator?.starting);
+  if (typeof document !== 'undefined' && document.body) {
+    document.body.classList.toggle('campaign-mode-active', tabName === 'campaign' || isCampaignBattle);
+  }
   if (tabName !== 'campaign' && !isCampaignBattle) {
+    window.PBACampaign?.CampaignGameAudio?.stopMapMusic?.();
     if (typeof window !== 'undefined' && window.campaignView && typeof window.campaignView.deactivate === 'function') {
       window.campaignView.deactivate();
     }
@@ -2098,6 +2102,18 @@ navTabs.forEach(tab => {
       if (tabName !== 'battle' && (inBattle || receiptPending)) {
         const message = receiptPending ? 'O resultado ainda não foi salvo. Sair da batalha e descartar o resultado?'
           : 'Sair da arena e abandonar a batalha atual?';
+        const ui = window.PBACampaign?.CampaignGameUI;
+        if (ui && typeof ui.confirmDialog === 'function' && session?.sessionOptions?.metadata?.mode === 'CAMPAIGN') {
+          ui.confirmDialog({
+            title: 'Abandonar Batalha?',
+            message,
+            confirmLabel: 'Sair da arena',
+            cancelLabel: 'Continuar lutando',
+            danger: true,
+            onConfirm: () => switchAppTab(tabName)
+          });
+          return;
+        }
         if (!window.confirm(message)) return;
       }
       switchAppTab(tabName);

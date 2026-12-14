@@ -39,7 +39,11 @@
       button.setAttribute?.('aria-pressed', String(enabled));
       button.setAttribute?.('aria-label', enabled ? 'Silenciar efeitos dos encontros' : 'Ativar efeitos dos encontros');
       button.textContent = enabled ? '♪ Som ligado' : '♪ Som desligado';
-      if (enabled) Audio.playCue(getAudioController(view), 'ENCOUNTER');
+      if (enabled) {
+        const ctrl = getAudioController(view);
+        try { Promise.resolve(ctrl?.unlock?.()).catch?.(() => {}); } catch {}
+        Audio.playCue(ctrl, 'ENCOUNTER');
+      }
     };
   };
   const focusHeading = (view, key) => {
@@ -85,7 +89,9 @@
         if (!result.ok) {
           this.mapView?.announce?.('Encontro indisponível no momento.');
         } else if (!result.resumed) {
-          Audio?.playCue?.(getAudioController(this), 'ENCOUNTER');
+          const ctrl = getAudioController(this);
+          try { Promise.resolve(ctrl?.unlock?.()).catch?.(() => {}); } catch {}
+          Audio?.playCue?.(ctrl, 'ENCOUNTER');
         }
       });
     }
@@ -125,6 +131,10 @@
       COMMON: 'COMUM', UNCOMMON: 'INCOMUM', RARE: 'RARO',
       LEGENDARY: 'LENDÁRIO', MYTHICAL: 'MÍTICO'
     }[rarity] || 'DESCONHECIDA';
+    const rarityStars = {
+      COMMON: '★', UNCOMMON: '★★', RARE: '★★★',
+      LEGENDARY: '★★★★', MYTHICAL: '★★★★★'
+    }[rarity] || '★';
     const rarityHint = {
       COMMON: '45%', UNCOMMON: '25%', RARE: '20%',
       LEGENDARY: '10%', MYTHICAL: '10%'
@@ -145,7 +155,7 @@
           <p class="wild-encounter-location">Local: ${point?.name || region.biome}</p>
           <p class="wild-rarity-badge wild-rarity-badge--${rarity?.toLowerCase() || 'unknown'}"
              aria-label="Raridade: ${rarityLabel.toLowerCase()}. Frequência-base: ${rarityFrequency}">
-            RARIDADE: ${rarityLabel} <span>${rarityFrequency}</span>
+            <span class="wild-rarity-stars" aria-hidden="true">${rarityStars}</span> RARIDADE: ${rarityLabel} <span>${rarityFrequency}</span>
           </p>
           <p>Você pode deixar este Pokémon ir e explorar novamente, ou enfrentá-lo com 3 Pokémon contra 1 para tentar capturá-lo.</p>
         </div>
@@ -240,7 +250,12 @@
           this._startingBattle = false;
           startBtn.disabled = false;
           startBtn.innerHTML = originalText;
-          alert(error.message);
+          const ui = typeof window !== 'undefined' ? window.PBACampaign?.CampaignGameUI : null;
+          if (ui && typeof ui.alertDialog === 'function') {
+            ui.alertDialog({ title: 'Não foi possível iniciar', message: error.message });
+          } else if (typeof alert === 'function') {
+            alert(error.message);
+          }
         }
       };
     }
@@ -304,10 +319,11 @@
             <div class="wild-capture-shadow"></div>
           </div>
           <div class="wild-capture-target" id="wildCaptureTarget">
+            <div class="wild-capture-ring" aria-hidden="true"></div>
             <img src="${pokemon.sprite}" alt="${cap(pokemon.name)}" width="128" height="128" class="wild-target-sprite">
           </div>
           <div class="wild-capture-beam"></div>
-          <div class="wild-pokeball" id="wildCapturePokeball">
+          <div class="wild-pokeball" id="wildCapturePokeball" data-ball-style="${this._wildBallStyle || 'poke'}">
             <span class="wild-pokeball__top"></span>
             <span class="wild-pokeball__button"></span>
             <div class="wild-pokeball-trail"></div>
@@ -321,6 +337,19 @@
             <p id="wildCaptureStatus" class="wild-capture-status" role="status" aria-live="polite">
               ${cap(pokemon.name)} está esperando. Lance a Poké Bola!
             </p>
+            <div class="wild-ball-selector" role="group" aria-label="Estilo da Poké Bola">
+              ${[
+                ['poke', 'Poké Bola'],
+                ['great', 'Great Ball'],
+                ['ultra', 'Ultra Ball'],
+                ['dusk', 'Dusk Ball']
+              ].map(([styleKey, styleLabel]) => `
+                <button type="button" class="wild-ball-option ${(this._wildBallStyle || 'poke') === styleKey ? 'is-active' : ''}" data-ball-choice="${styleKey}" aria-pressed="${(this._wildBallStyle || 'poke') === styleKey}">
+                  <span class="wild-ball-swatch wild-ball-swatch--${styleKey}" aria-hidden="true"></span>
+                  <span>${styleLabel}</span>
+                </button>
+              `).join('')}
+            </div>
           </div>
           <div class="wild-capture-action-wrap">
             <button id="throwWildBall" class="wild-capture-throw-btn" type="button">
@@ -333,6 +362,23 @@
 
     bindSoundButton(this);
     focusHeading(this, 'capture:' + pending.battleId);
+
+    this.container.querySelectorAll('[data-ball-choice]').forEach(ballBtn => {
+      ballBtn.onclick = () => {
+        const chosen = ballBtn.dataset.ballChoice || 'poke';
+        this._wildBallStyle = chosen;
+        const ballEl = this.container.querySelector('#wildCapturePokeball');
+        if (ballEl?.setAttribute) ballEl.setAttribute('data-ball-style', chosen);
+        this.container.querySelectorAll('[data-ball-choice]').forEach(other => {
+          const active = other.dataset.ballChoice === chosen;
+          other.classList?.toggle?.('is-active', active);
+          other.setAttribute?.('aria-pressed', String(active));
+        });
+        if (typeof window !== 'undefined') {
+          window.PBACampaign?.CampaignGameAudio?.play?.('click', getAudioController(this));
+        }
+      };
+    });
 
     const button = this.container.querySelector('#throwWildBall');
     button.onclick = () => {
@@ -350,7 +396,9 @@
       const reducedMotion = typeof window !== 'undefined'
         && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-      Audio?.playCue?.(getAudioController(this), reducedMotion ? 'QUICK_THROW' : 'CAPTURE');
+      const audioCtrl = getAudioController(this);
+      try { Promise.resolve(audioCtrl?.unlock?.()).catch?.(() => {}); } catch {}
+      Audio?.playCue?.(audioCtrl, reducedMotion ? 'QUICK_THROW' : 'CAPTURE');
       if (status) status.textContent = 'Poké Bola lançada! Em direção a ' + cap(pokemon.name) + '...';
       this._wildCaptureAnimating = !reducedMotion;
 

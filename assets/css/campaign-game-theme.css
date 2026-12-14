@@ -1,0 +1,1234 @@
+/* ==========================================================================
+   CAMPAIGN GAME THEME — Unified RPG Art Direction & Game Feel
+   Applies Royal Midnight + Burnished Gold tokens across Map, Prep, Wild,
+   Facilities, Ceremonies, and Hall of Fame without touching battle-arena.css.
+   ========================================================================== */
+
+:root {
+  --rpg-bg-deep: #070b17;
+  --rpg-panel: rgba(13, 20, 38, 0.94);
+  --rpg-panel-elevated: rgba(20, 30, 56, 0.96);
+  --rpg-border: rgba(246, 211, 136, 0.28);
+  --rpg-border-strong: rgba(246, 211, 136, 0.62);
+  --rpg-gold: #f6d388;
+  --rpg-gold-strong: #ffd166;
+  --rpg-cyan: #38bdf8;
+  --rpg-emerald: #34d399;
+  --rpg-crimson: #ef4444;
+  --rpg-text: #f1f5f9;
+  --rpg-muted: #94a3b8;
+}
+
+/* --------------------------------------------------------------------------
+   1. IMMERSIVE CAMPAIGN FRAME (reduces web-portal chrome while in Campaign)
+   -------------------------------------------------------------------------- */
+body.campaign-mode-active {
+  background: radial-gradient(circle at 50% 0%, #131c36 0%, #070b17 65%, #040710 100%);
+}
+
+body.campaign-mode-active .app-container {
+  max-width: 1260px;
+}
+
+body.campaign-mode-active .header {
+  padding-top: 0.45rem;
+  padding-bottom: 0.45rem;
+  margin-bottom: 0.35rem;
+  border-bottom: 1px solid rgba(246, 211, 136, 0.16);
+}
+
+body.campaign-mode-active .header-top {
+  margin-bottom: 0.35rem;
+}
+
+body.campaign-mode-active .app-title {
+  font-size: 1.05rem;
+}
+
+body.campaign-mode-active .footer {
+  display: none !important;
+}
+
+/* Save tools live inside the in-game System Menu; keep aside visually subtle only if error status appears */
+body.campaign-mode-active #campaignSaveTools {
+  padding: 0 1.25rem;
+  margin-top: 0.25rem;
+}
+
+body.campaign-mode-active #campaignSaveTools details {
+  display: none;
+}
+
+body.campaign-mode-active #campaignSaveTools #campaignSaveStatus:empty {
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+   2. UNIFIED RPG SURFACE & BUTTON TOKENS (replaces SaaS indigo)
+   -------------------------------------------------------------------------- */
+.campaign-shell .campaign-hero,
+.campaign-shell .master-context,
+.campaign-shell .type-guide,
+.campaign-shell .campaign-move-editor,
+.campaign-shell .campaign-matchup {
+  background: linear-gradient(155deg, var(--rpg-panel-elevated), var(--rpg-panel));
+  border-color: var(--rpg-border);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.campaign-shell .campaign-secondary {
+  background: linear-gradient(135deg, rgba(30, 44, 78, 0.95), rgba(18, 28, 52, 0.98));
+  border: 1px solid rgba(148, 197, 255, 0.32);
+  color: #e2e8f0;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.campaign-shell .campaign-secondary:hover:not(:disabled) {
+  border-color: var(--rpg-gold);
+  color: #fff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.campaign-mon {
+  background: linear-gradient(165deg, rgba(20, 29, 52, 0.92), rgba(11, 16, 30, 0.96));
+  border-color: rgba(255, 255, 255, 0.14);
+  transition: transform 0.18s cubic-bezier(0.34, 1.4, 0.64, 1), border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.campaign-mon:hover:not(:disabled) {
+  transform: translateY(-3px);
+  border-color: rgba(246, 211, 136, 0.55);
+  box-shadow: 0 10px 22px rgba(0, 0, 0, 0.45);
+}
+
+/* --------------------------------------------------------------------------
+   3. MAP HUD: INTERACTIVE STAT BUTTONS, AUDIO & SYSTEM MENU
+   -------------------------------------------------------------------------- */
+.campaign-map-header {
+  background: linear-gradient(150deg, rgba(16, 24, 46, 0.96), rgba(9, 13, 26, 0.96));
+  border-color: var(--rpg-border);
+}
+
+.campaign-map-stat-btn {
+  font: inherit;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.campaign-map-stat-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--rpg-gold-strong);
+  background: rgba(246, 211, 136, 0.16);
+  box-shadow: 0 0 14px rgba(246, 211, 136, 0.22);
+}
+
+.campaign-map-stat-btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.campaign-map-stat-btn__hint {
+  font-size: 0.68rem;
+  color: var(--rpg-gold);
+  opacity: 0.82;
+  margin-left: 2px;
+}
+
+.campaign-hud-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 36px;
+  padding: 0.35rem 0.7rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(15, 23, 42, 0.85);
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.campaign-hud-icon-btn:hover {
+  border-color: var(--rpg-gold);
+  color: #fff;
+  background: rgba(30, 41, 68, 0.95);
+}
+
+.campaign-hud-icon-btn.is-muted {
+  color: #94a3b8;
+  border-color: rgba(148, 163, 184, 0.25);
+}
+
+.campaign-system-menu-wrap {
+  position: relative;
+}
+
+.campaign-system-menu-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  min-width: 220px;
+  padding: 0.65rem;
+  border-radius: 14px;
+  border: 1px solid var(--rpg-border-strong);
+  background: rgba(10, 15, 30, 0.98);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.8), 0 0 20px rgba(246, 211, 136, 0.15);
+  display: none;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.campaign-system-menu-popover.is-open {
+  display: flex;
+  animation: rpgFadeSlideIn 0.16s ease-out;
+}
+
+.campaign-system-menu-title {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--rpg-gold);
+  padding: 0.15rem 0.35rem 0.3rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.campaign-system-menu-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.campaign-system-menu-item:hover {
+  background: rgba(246, 211, 136, 0.14);
+  border-color: var(--rpg-gold);
+  color: #fff;
+}
+
+.campaign-system-menu-popover .campaign-map-reset-btn {
+  width: 100%;
+  margin-top: 0.15rem;
+  text-align: center;
+}
+
+body.campaign-fullscreen-active .campaign-hud-icon-btn {
+  min-height: 26px;
+  height: 26px;
+  padding: 0 8px;
+  font-size: 0.72rem;
+  border-radius: 999px;
+}
+
+body.campaign-fullscreen-active .campaign-map-stat-btn__hint {
+  display: none;
+}
+
+/* Regional badge count pill inside map banner */
+.map-region-badge-pill {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(246, 211, 136, 0.18);
+  border: 1px solid rgba(246, 211, 136, 0.45);
+  color: var(--rpg-gold);
+  font-size: 0.65rem;
+  font-weight: 800;
+  vertical-align: middle;
+}
+
+/* --------------------------------------------------------------------------
+   4. REGIONAL ATMOSPHERE PARTICLES & WILD ZONE LIFE
+   -------------------------------------------------------------------------- */
+.map-atmosphere-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.map-atmosphere-layer i {
+  position: absolute;
+  left: var(--x, 50%);
+  top: var(--y, 50%);
+  width: var(--sz, 6px);
+  height: var(--sz, 6px);
+  border-radius: 50%;
+  opacity: 0;
+  animation: mapMoteFloat var(--dur, 7s) ease-in-out var(--delay, 0s) infinite;
+}
+
+.map-atmosphere-layer[data-region="region-1"] i {
+  background: rgba(167, 243, 208, 0.7);
+  border-radius: 60% 0 60% 0;
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.55);
+}
+
+.map-atmosphere-layer[data-region="region-2"] i {
+  background: rgba(251, 146, 60, 0.85);
+  box-shadow: 0 0 10px rgba(249, 115, 22, 0.75);
+  animation-name: mapEmberRise;
+}
+
+.map-atmosphere-layer[data-region="region-3"] i {
+  background: rgba(196, 181, 253, 0.8);
+  box-shadow: 0 0 10px rgba(167, 139, 250, 0.8);
+}
+
+.map-atmosphere-layer[data-region="region-endgame"] i,
+.map-atmosphere-layer[data-region="region-postgame"] i {
+  background: rgba(254, 240, 138, 0.85);
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.85);
+}
+
+@keyframes mapMoteFloat {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.7); }
+  30% { opacity: 0.75; }
+  70% { opacity: 0.55; }
+  100% { opacity: 0; transform: translate(18px, -28px) scale(1.1); }
+}
+
+@keyframes mapEmberRise {
+  0% { opacity: 0; transform: translate(0, 14px) scale(0.6); }
+  30% { opacity: 0.85; }
+  100% { opacity: 0; transform: translate(-10px, -42px) scale(0.35); }
+}
+
+.campaign-map-wild-zone.is-active {
+  animation: wildZonePulse 2.8s ease-in-out infinite;
+}
+
+@keyframes wildZonePulse {
+  0%, 100% { box-shadow: 0 4px 12px rgba(0, 0, 0, 0.72), 0 0 10px rgba(234, 179, 8, 0.25); }
+  50% { box-shadow: 0 4px 16px rgba(0, 0, 0, 0.78), 0 0 18px rgba(250, 204, 21, 0.55); }
+}
+
+/* Drawer recruit mini-pill */
+.details-recruit-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.details-recruit-pill img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+/* --------------------------------------------------------------------------
+   5. RPG DIALOGS, BADGE CASE & ROSTER BOX
+   -------------------------------------------------------------------------- */
+.campaign-rpg-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30000;
+  background: rgba(4, 7, 16, 0.84);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  box-sizing: border-box;
+  animation: rpgFadeSlideIn 0.18s ease-out;
+}
+
+@keyframes rpgFadeSlideIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.campaign-rpg-dialog {
+  width: min(440px, 95vw);
+  background: linear-gradient(170deg, #16203b 0%, #0b1122 100%);
+  border: 1.5px solid var(--rpg-border-strong);
+  border-radius: 18px;
+  padding: 1.35rem 1.4rem;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85), 0 0 24px rgba(246, 211, 136, 0.16);
+  color: var(--rpg-text);
+}
+
+.campaign-rpg-dialog.is-danger {
+  border-color: rgba(239, 68, 68, 0.65);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85), 0 0 24px rgba(239, 68, 68, 0.2);
+}
+
+.campaign-rpg-dialog__header {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-bottom: 0.7rem;
+}
+
+.campaign-rpg-dialog__crest {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: rgba(246, 211, 136, 0.15);
+  border: 1px solid rgba(246, 211, 136, 0.45);
+  color: var(--rpg-gold);
+}
+
+.campaign-rpg-dialog.is-danger .campaign-rpg-dialog__crest {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(239, 68, 68, 0.55);
+  color: #fca5a5;
+}
+
+.campaign-rpg-dialog__header h3 {
+  margin: 0;
+  font-size: 1.08rem;
+  color: #fff;
+}
+
+.campaign-rpg-dialog__body {
+  margin: 0 0 1.1rem;
+  color: #cbd5e1;
+  line-height: 1.5;
+  font-size: 0.92rem;
+}
+
+.campaign-rpg-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.campaign-rpg-dialog__actions button {
+  margin: 0;
+  min-height: 40px;
+  padding: 0.55rem 1rem;
+}
+
+/* Badge Case & Roster Box shared panel */
+.campaign-rpg-panel {
+  width: min(920px, 96vw);
+  max-height: min(86vh, 760px);
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1.25rem 1.4rem;
+  border-radius: 20px;
+  border: 1.5px solid var(--rpg-border-strong);
+  background: linear-gradient(175deg, #131c34 0%, #090e1c 100%);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.88), 0 0 30px rgba(246, 211, 136, 0.15);
+  color: var(--rpg-text);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.campaign-rpg-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.7rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.campaign-rpg-panel__header .eyebrow {
+  margin: 0 0 0.15rem;
+  font-size: 0.7rem;
+}
+
+.campaign-rpg-panel__header h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  color: #fff;
+}
+
+.campaign-rpg-panel__close {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+
+.campaign-rpg-panel__close:hover {
+  border-color: var(--rpg-gold);
+  color: #fff;
+}
+
+/* Badge Case */
+.badge-case-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.badge-case-progress__bar {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.badge-case-progress__bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f59e0b, #fde047);
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.65);
+  transition: width 0.35s ease;
+}
+
+.badge-case-progress small {
+  color: var(--rpg-muted);
+  font-size: 0.8rem;
+}
+
+.badge-case-regions {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-right: 0.25rem;
+}
+
+.badge-case-region {
+  padding: 0.85rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(6, 10, 22, 0.65);
+}
+
+.badge-case-region.is-complete {
+  border-color: rgba(250, 204, 21, 0.5);
+  background: radial-gradient(circle at 100% 0%, rgba(250, 204, 21, 0.12), transparent 55%), rgba(8, 13, 28, 0.85);
+}
+
+.badge-case-region__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.7rem;
+}
+
+.badge-case-region__eyebrow {
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--rpg-gold);
+}
+
+.badge-case-region__head h4 {
+  margin: 0;
+  font-size: 0.98rem;
+  color: #fff;
+}
+
+.badge-case-region__count {
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--rpg-gold);
+}
+
+.badge-case-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.6rem;
+}
+
+.badge-case-slot {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(15, 23, 42, 0.8);
+}
+
+.badge-case-slot.is-earned {
+  border-color: rgba(250, 204, 21, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.badge-case-slot.is-locked {
+  opacity: 0.58;
+  filter: grayscale(0.7);
+}
+
+.badge-case-medallion {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.35), rgba(15, 23, 42, 0.9) 75%);
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  font-size: 1.15rem;
+}
+
+.badge-case-slot.is-earned .badge-case-medallion {
+  border-color: var(--rpg-gold-strong);
+  box-shadow: 0 0 14px rgba(255, 209, 102, 0.42);
+}
+
+.badge-case-slot__info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.badge-case-slot__info strong {
+  font-size: 0.82rem;
+  color: #fff;
+}
+
+.badge-case-slot__info small {
+  font-size: 0.72rem;
+  color: var(--rpg-muted);
+}
+
+.badge-case-recruit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--rpg-emerald);
+}
+
+.badge-case-status {
+  font-size: 0.7rem;
+  color: var(--rpg-muted);
+}
+
+/* Roster Box */
+.roster-box-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.roster-box-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.roster-box-tab {
+  padding: 0.4rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: #cbd5e1;
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.roster-box-tab.is-active {
+  background: var(--rpg-gold-strong);
+  border-color: var(--rpg-gold-strong);
+  color: #161822;
+}
+
+.roster-box-search {
+  min-width: 190px;
+  flex: 0 1 240px;
+  padding: 0.45rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font: inherit;
+  font-size: 0.84rem;
+}
+
+.roster-box-grid {
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 0.75rem;
+  padding-right: 0.25rem;
+}
+
+.roster-box-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.75rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(12, 18, 34, 0.9);
+}
+
+.roster-box-card__top {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--rpg-gold);
+}
+
+.roster-box-card__main {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.roster-box-card__main img {
+  object-fit: contain;
+}
+
+.roster-box-card__identity strong {
+  display: block;
+  font-size: 0.9rem;
+  color: #fff;
+}
+
+.roster-box-card__loadout {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.74rem;
+  color: #cbd5e1;
+}
+
+.roster-box-card__loadout .is-custom {
+  color: var(--rpg-cyan);
+}
+
+.roster-box-card__prep-btn {
+  margin: auto 0 0 !important;
+  padding: 0.45rem 0.7rem !important;
+  font-size: 0.76rem !important;
+  border-radius: 9px !important;
+}
+
+.roster-box-card__collection-tag {
+  margin-top: auto;
+  font-size: 0.72rem;
+  color: var(--rpg-muted);
+  font-style: italic;
+}
+
+.roster-box-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 2rem;
+  color: var(--rpg-muted);
+}
+
+/* Milestone Toast */
+.campaign-milestone-toast {
+  position: fixed;
+  top: max(18px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 32000;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 1rem;
+  border-radius: 14px;
+  border: 1.5px solid var(--rpg-gold-strong);
+  background: linear-gradient(135deg, rgba(36, 26, 10, 0.96), rgba(14, 21, 38, 0.96));
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.75), 0 0 24px rgba(255, 209, 102, 0.35);
+  color: #fff;
+  animation: rpgFadeSlideIn 0.25s ease-out;
+}
+
+.campaign-milestone-toast__icon {
+  color: var(--rpg-gold-strong);
+  font-size: 1.35rem;
+}
+
+.campaign-milestone-toast small {
+  display: block;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--rpg-gold);
+}
+
+.campaign-milestone-toast__close {
+  border: 0;
+  background: transparent;
+  color: #cbd5e1;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+
+/* --------------------------------------------------------------------------
+   6. DESKTOP VS BATTLE PREP HEADER, PREP TABS & MOVE CARDS
+   -------------------------------------------------------------------------- */
+.campaign-prep-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin: 0.85rem 0 0.75rem;
+  padding: 0.35rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(8, 12, 24, 0.82);
+}
+
+.campaign-prep-tab-btn {
+  flex: 1 1 130px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 40px;
+  padding: 0.45rem 0.85rem;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #94a3b8;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+
+.campaign-prep-tab-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.campaign-prep-tab-btn.is-active {
+  background: linear-gradient(135deg, #ffd166, #f59e0b);
+  color: #161822;
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35);
+}
+
+.campaign-vs-slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin: 0.65rem 0;
+}
+
+.campaign-vs-slot {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 12px;
+  border: 1px dashed rgba(255, 255, 255, 0.22);
+  background: rgba(8, 13, 26, 0.65);
+  min-height: 58px;
+}
+
+.campaign-vs-slot.is-filled {
+  border-style: solid;
+  border-color: rgba(255, 209, 102, 0.65);
+  background: linear-gradient(145deg, rgba(24, 34, 62, 0.92), rgba(11, 16, 32, 0.95));
+}
+
+.campaign-vs-slot img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.campaign-vs-slot__meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.campaign-vs-slot__meta small {
+  display: block;
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: var(--rpg-gold);
+  text-transform: uppercase;
+}
+
+.campaign-vs-slot__meta strong {
+  display: block;
+  font-size: 0.84rem;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.campaign-vs-slot__remove {
+  border: 0;
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-weight: 900;
+}
+
+/* Desktop tab panel isolation (only on tall desktop viewports where mobile picker isn't active) */
+@media (min-width: 769px) and (min-height: 541px) {
+  .campaign-shell.is-picker[data-prep-tab="team"] .campaign-matchup,
+  .campaign-shell.is-picker[data-prep-tab="team"] .campaign-move-editor:not(.campaign-desktop-loadout),
+  .campaign-shell.is-picker[data-prep-tab="team"] .campaign-desktop-loadout {
+    display: none;
+  }
+
+  .campaign-shell.is-picker[data-prep-tab="guide"] .draft-grid,
+  .campaign-shell.is-picker[data-prep-tab="guide"] .picker-choice,
+  .campaign-shell.is-picker[data-prep-tab="guide"] .campaign-move-editor:not(.campaign-desktop-loadout),
+  .campaign-shell.is-picker[data-prep-tab="guide"] .campaign-desktop-loadout {
+    display: none;
+  }
+
+  .campaign-shell.is-picker[data-prep-tab="moves"] .draft-grid,
+  .campaign-shell.is-picker[data-prep-tab="moves"] .picker-choice,
+  .campaign-shell.is-picker[data-prep-tab="moves"] .campaign-matchup,
+  .campaign-shell.is-picker[data-prep-tab="moves"] .campaign-desktop-loadout {
+    display: none;
+  }
+
+  .campaign-shell.is-picker[data-prep-tab="equip"] .draft-grid,
+  .campaign-shell.is-picker[data-prep-tab="equip"] .picker-choice,
+  .campaign-shell.is-picker[data-prep-tab="equip"] .campaign-matchup,
+  .campaign-shell.is-picker[data-prep-tab="equip"] .campaign-move-editor:not(.campaign-desktop-loadout) {
+    display: none;
+  }
+}
+
+@media (max-width: 768px), (max-height: 540px) {
+  .campaign-prep-tabs,
+  .campaign-vs-slots {
+    display: none !important;
+  }
+}
+
+/* Tactile Move Cards inside campaign-move-editor */
+.campaign-move-editor__option {
+  position: relative;
+  background: rgba(8, 13, 28, 0.78);
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  padding: 0.65rem 0.75rem;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease;
+}
+
+.campaign-move-editor__option:hover {
+  border-color: rgba(246, 211, 136, 0.55);
+  transform: translateY(-1px);
+}
+
+.campaign-move-editor__option:has(input:checked) {
+  border-color: var(--rpg-gold-strong);
+  background: linear-gradient(145deg, rgba(246, 211, 136, 0.16), rgba(13, 20, 40, 0.94));
+  box-shadow: 0 0 16px rgba(255, 209, 102, 0.18);
+}
+
+/* Tactical Matchup pills */
+.campaign-matchup__pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  margin-right: 0.3rem;
+}
+
+.campaign-matchup__pill--good {
+  background: rgba(52, 211, 153, 0.18);
+  color: #6ee7b7;
+  border: 1px solid rgba(52, 211, 153, 0.45);
+}
+
+.campaign-matchup__pill--warn {
+  background: rgba(248, 113, 113, 0.18);
+  color: #fca5a5;
+  border: 1px solid rgba(248, 113, 113, 0.45);
+}
+
+/* Upgraded Loadout Modal extra grid for Ability / Tera / Special */
+.campaign-equipment-modal__loadout-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.campaign-equipment-modal__field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.campaign-equipment-modal__field label {
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: var(--rpg-gold);
+  letter-spacing: 0.03em;
+}
+
+@media (max-width: 520px) {
+  .campaign-equipment-modal__loadout-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   7. BADGE CEREMONY & HALL OF FAME
+   -------------------------------------------------------------------------- */
+.campaign-badge-ceremony-emblem {
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  font-size: 2rem;
+  border: 2.5px solid var(--rpg-gold-strong);
+  background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.4), rgba(20, 28, 48, 0.95) 75%);
+  box-shadow: 0 0 28px rgba(255, 209, 102, 0.55);
+  animation: badgeCeremonyDrop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes badgeCeremonyDrop {
+  from { opacity: 0; transform: scale(0.4) rotate(-25deg); }
+  to { opacity: 1; transform: scale(1) rotate(0deg); }
+}
+
+.campaign-hall-of-fame {
+  display: grid;
+  gap: 1rem;
+}
+
+.hall-of-fame-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.65rem;
+  margin: 1rem 0;
+}
+
+.hall-of-fame-stats p {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border-radius: 12px;
+  background: rgba(8, 12, 26, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.hall-of-fame-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.45rem;
+  margin: 0.75rem 0;
+}
+
+.hall-of-fame-badge-orb {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--rpg-gold-strong);
+  background: rgba(20, 28, 52, 0.92);
+  box-shadow: 0 0 12px rgba(255, 209, 102, 0.35);
+  font-size: 0.95rem;
+}
+
+.hall-of-fame-team {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 0.85rem;
+}
+
+.hall-of-fame-mon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.5rem 0.65rem;
+  border-radius: 12px;
+  border: 1px solid rgba(246, 211, 136, 0.35);
+  background: rgba(10, 15, 30, 0.75);
+  min-width: 82px;
+}
+
+.hall-of-fame-mon img {
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+}
+
+.hall-of-fame-mon span {
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+/* --------------------------------------------------------------------------
+   8. WILD CAPTURE: COSMETIC BALL SELECTOR & TARGET RETICLE
+   -------------------------------------------------------------------------- */
+.wild-rarity-stars {
+  color: var(--rpg-gold-strong);
+  letter-spacing: 0.08em;
+}
+
+.wild-ball-selector {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.wild-ball-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(10, 15, 30, 0.8);
+  color: #cbd5e1;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.wild-ball-option.is-active {
+  border-color: var(--rpg-gold-strong);
+  background: rgba(255, 209, 102, 0.16);
+  color: #fff;
+}
+
+.wild-ball-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid #fff;
+  display: inline-block;
+}
+
+.wild-ball-swatch--poke { background: linear-gradient(180deg, #ef4444 50%, #f8fafc 50%); }
+.wild-ball-swatch--great { background: linear-gradient(180deg, #2563eb 50%, #f8fafc 50%); }
+.wild-ball-swatch--ultra { background: linear-gradient(180deg, #1e293b 50%, #facc15 50%); }
+.wild-ball-swatch--dusk { background: linear-gradient(180deg, #065f46 50%, #1e1b4b 50%); }
+
+.wild-pokeball[data-ball-style="great"] .wild-pokeball__top {
+  background: linear-gradient(180deg, #3b82f6, #1d4ed8) !important;
+}
+
+.wild-pokeball[data-ball-style="ultra"] .wild-pokeball__top {
+  background: linear-gradient(180deg, #334155, #0f172a) !important;
+  box-shadow: inset 0 0 0 2px #facc15;
+}
+
+.wild-pokeball[data-ball-style="dusk"] .wild-pokeball__top {
+  background: linear-gradient(180deg, #10b981, #064e3b) !important;
+}
+
+.wild-capture-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 136px;
+  height: 136px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px dashed rgba(246, 211, 136, 0.5);
+  pointer-events: none;
+  animation: wildCaptureReticle 6s linear infinite;
+}
+
+.wild-capture-stage.is-playing .wild-capture-ring {
+  opacity: 0;
+}
+
+@keyframes wildCaptureReticle {
+  from { transform: translate(-50%, -50%) rotate(0deg) scale(0.96); }
+  50% { transform: translate(-50%, -50%) rotate(180deg) scale(1.04); }
+  to { transform: translate(-50%, -50%) rotate(360deg) scale(0.96); }
+}
+
+/* --------------------------------------------------------------------------
+   9. POST-BATTLE DIALOGUE SEQUENCING & ENHANCED ENTRY SPLASH
+   -------------------------------------------------------------------------- */
+.battle-result-shell.is-awaiting-dialogue .battle-result-card {
+  opacity: 0;
+  transform: scale(0.96);
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.campaign-entry-splash-art {
+  position: absolute;
+  inset: 0;
+  background-image: url('../images/campaign/maps/region-1-vales.webp');
+  background-size: cover;
+  background-position: center;
+  opacity: 0.16;
+  filter: blur(2px) saturate(1.2);
+  z-index: -1;
+  pointer-events: none;
+}
+
+.campaign-entry-progress-pills {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.campaign-entry-progress-pill {
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid rgba(246, 211, 136, 0.45);
+  background: rgba(246, 211, 136, 0.12);
+  color: var(--rpg-gold);
+  font-size: 0.74rem;
+  font-weight: 800;
+}
+
+/* Reduced motion guarantees */
+@media (prefers-reduced-motion: reduce) {
+  .map-atmosphere-layer i,
+  .campaign-map-wild-zone.is-active,
+  .campaign-badge-ceremony-emblem,
+  .wild-capture-ring {
+    animation: none !important;
+  }
+}

@@ -72,6 +72,41 @@
     return String(s || '').replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
   }
 
+  function getGameAudio() {
+    return typeof window !== 'undefined' ? window.PBACampaign?.CampaignGameAudio : null;
+  }
+
+  function getGameUI() {
+    return typeof window !== 'undefined' ? window.PBACampaign?.CampaignGameUI : null;
+  }
+
+  function getAudioCtrl() {
+    return typeof window !== 'undefined' ? window.battleSessionController?.compositeAdapter?.audioController : null;
+  }
+
+  function resolveCatalogPokemon(id) {
+    if (!id) return null;
+    if (typeof window !== 'undefined' && typeof window.PBACampaign?.byId === 'function') {
+      return window.PBACampaign.byId(id);
+    }
+    if (CatalogModule && typeof CatalogModule.byId === 'function') {
+      return CatalogModule.byId(id);
+    }
+    return null;
+  }
+
+  function renderAtmosphereMotes(regionId) {
+    const motes = Array.from({ length: 10 }, (_, i) => {
+      const x = ((i * 19 + 7) % 92) + 4;
+      const y = ((i * 29 + 11) % 86) + 6;
+      const dur = (5.5 + (i % 4) * 1.4).toFixed(1);
+      const delay = (i * 0.55).toFixed(2);
+      const size = 4 + (i % 3) * 2;
+      return `<i style="--x:${x}%;--y:${y}%;--dur:${dur}s;--delay:${delay}s;--sz:${size}px;"></i>`;
+    }).join('');
+    return `<div class="map-atmosphere-layer" data-region="${regionId}" aria-hidden="true">${motes}</div>`;
+  }
+
   class CampaignMapView {
     constructor({ manager, container, onChallenge, onWildEncounter, onReset, initialRegionId, initialViewMode, assetPrefix } = {}) {
       this.manager = manager;
@@ -270,6 +305,7 @@
 
     destroy() {
       this._cancelTravel();
+      getGameAudio()?.stopMapMusic?.();
       if (this.manager && typeof this.manager.isStarted === 'function' && !this.manager.isStarted()) {
         this._clearAvatarProgress();
       }
@@ -371,7 +407,16 @@
     }
 
     _handleKeyDown(e) {
-      if (!this.isDrawerOpen) return;
+      if (!this.isDrawerOpen) {
+        if (e.key === 'Escape' && this.container) {
+          const pop = this.container.querySelector('#campaignSystemMenuPopover');
+          if (pop && pop.classList?.contains('is-open')) {
+            pop.classList.remove('is-open');
+            this.container.querySelector('#btnCampaignSystemMenu')?.setAttribute?.('aria-expanded', 'false');
+          }
+        }
+        return;
+      }
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
@@ -500,6 +545,8 @@
 
     _renderHeader(viewModel) {
       const isMap = this.viewMode === 'MAP';
+      const audio = getGameAudio();
+      const audioOn = audio ? audio.isMusicEnabled() : true;
       return `
         <header class="campaign-map-header">
           <div class="campaign-map-hud-row-main">
@@ -520,17 +567,27 @@
 
             <div class="campaign-map-hud-group campaign-map-hud-group--right">
               <div class="campaign-map-header__meta">
-                <div class="campaign-map-stat-badge">
+                <button type="button"
+                        id="btnOpenBadgeCase"
+                        class="campaign-map-stat-badge campaign-map-stat-btn"
+                        title="Abrir Estojo de Insígnias"
+                        aria-label="Abrir Estojo de Insígnias (${viewModel.badgeCount} de 18)">
                   <span class="stat-icon" aria-hidden="true">🏅</span>
                   <span class="stat-label">Insígnias:</span>
                   <strong>${viewModel.badgeCount}/18</strong>
-                </div>
-                <div class="campaign-map-stat-badge">
+                  <span class="campaign-map-stat-btn__hint" aria-hidden="true">Estojo</span>
+                </button>
+                <button type="button"
+                        id="btnOpenRosterBox"
+                        class="campaign-map-stat-badge campaign-map-stat-btn"
+                        title="Abrir Meu Elenco e Preparação"
+                        aria-label="Abrir Meu Elenco (${viewModel.rosterCount} Pokémon)">
                   <span class="stat-icon" aria-hidden="true">👥</span>
                   <span class="stat-label">Elenco:</span>
                   <strong>${viewModel.rosterCount}</strong>
                   <span class="stat-suffix"> Pokémon</span>
-                </div>
+                  <span class="campaign-map-stat-btn__hint" aria-hidden="true">Box</span>
+                </button>
               </div>
 
               <div class="campaign-map-header__controls">
@@ -553,11 +610,41 @@
                 </div>
 
                 <button type="button"
-                        id="campaignResetBtn"
-                        class="campaign-map-reset-btn"
-                        title="Reiniciar campanha">
-                  Resetar campanha
+                        id="btnCampaignAudio"
+                        class="campaign-hud-icon-btn ${audioOn ? '' : 'is-muted'}"
+                        aria-pressed="${audioOn}"
+                        aria-label="${audioOn ? 'Silenciar música e efeitos da campanha' : 'Ativar música e efeitos da campanha'}"
+                        title="${audioOn ? 'Som da Campanha: Ligado' : 'Som da Campanha: Desligado'}">
+                  <i class="fa-solid ${audioOn ? 'fa-volume-high' : 'fa-volume-xmark'}" aria-hidden="true"></i>
                 </button>
+
+                <div class="campaign-system-menu-wrap">
+                  <button type="button"
+                          id="btnCampaignSystemMenu"
+                          class="campaign-hud-icon-btn"
+                          aria-expanded="false"
+                          aria-haspopup="true"
+                          aria-label="Menu do sistema da campanha"
+                          title="Opções e Backup de Save">
+                    <i class="fa-solid fa-gear" aria-hidden="true"></i>
+                  </button>
+                  <div id="campaignSystemMenuPopover" class="campaign-system-menu-popover" role="menu">
+                    <span class="campaign-system-menu-title">Sistema da Campanha</span>
+                    <button type="button" id="sysExportSave" class="campaign-system-menu-item" role="menuitem">
+                      <i class="fa-solid fa-file-export" aria-hidden="true"></i> Exportar save (.json)
+                    </button>
+                    <button type="button" id="sysImportSave" class="campaign-system-menu-item" role="menuitem">
+                      <i class="fa-solid fa-file-import" aria-hidden="true"></i> Importar save
+                    </button>
+                    <button type="button"
+                            id="campaignResetBtn"
+                            class="campaign-map-reset-btn"
+                            role="menuitem"
+                            title="Reiniciar campanha">
+                      Resetar campanha
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -795,9 +882,10 @@
             ` : ''}
             <div class="map-contrast-overlay" aria-hidden="true"></div>
             <div class="map-ambient-grid" aria-hidden="true"></div>
+            ${renderAtmosphereMotes(region.id)}
 
             <div class="map-region-info-overlay">
-              <h3 class="region-name">${region.name}</h3>
+              <h3 class="region-name">${region.name} <span class="map-region-badge-pill">${region.badgeLabel || ''}</span></h3>
               <p class="region-subtitle">${region.subtitle}</p>
             </div>
 
@@ -1105,12 +1193,17 @@
                   <strong>${selectedNode.attempts}</strong>
                 </div>
               ` : ''}
-              ${selectedNode.rewardPokemonId ? `
+              ${selectedNode.rewardPokemonId ? (() => {
+                const recMon = resolveCatalogPokemon(selectedNode.rewardPokemonId);
+                return `
                 <div class="details-meta-stat">
                   <span>Recruta Obtido</span>
-                  <strong>#${selectedNode.rewardPokemonId}</strong>
+                  <strong class="details-recruit-pill">${recMon
+                    ? `<img src="${recMon.sprite}" alt="" loading="lazy"> ${cap(recMon.name)}`
+                    : `#${selectedNode.rewardPokemonId}`}</strong>
                 </div>
-              ` : ''}
+              `;
+              })() : ''}
             </div>
 
             ${cannotChallengeNotice}
@@ -1268,10 +1361,90 @@
       // Single confirmation: delegate directly to this.onReset()
       const postgameButton=this.container.querySelector('#returnPostgameHub');
       if(postgameButton)postgameButton.onclick=()=>{if(!this._travel)this.onPostgame?.();};
+
+      const audio = getGameAudio();
+      const ctrl = getAudioCtrl();
+      const ensureAudio = () => {
+        if (!audio) return;
+        Promise.resolve(audio.unlock(ctrl)).then(() => {
+          if (audio.isMusicEnabled() && !audio.isMapMusicPlaying()) {
+            audio.startMapMusic(this.activeRegionId, ctrl);
+          }
+        }).catch(() => {});
+      };
+
+      const badgeCaseBtn = this.container.querySelector('#btnOpenBadgeCase');
+      if (badgeCaseBtn) {
+        badgeCaseBtn.onclick = () => {
+          if (this._travel) return;
+          ensureAudio();
+          audio?.play?.('click', ctrl);
+          getGameUI()?.openBadgeCase?.(this.manager);
+        };
+      }
+
+      const rosterBoxBtn = this.container.querySelector('#btnOpenRosterBox');
+      if (rosterBoxBtn) {
+        rosterBoxBtn.onclick = () => {
+          if (this._travel) return;
+          ensureAudio();
+          audio?.play?.('click', ctrl);
+          getGameUI()?.openRosterBox?.(this.manager);
+        };
+      }
+
+      const audioBtn = this.container.querySelector('#btnCampaignAudio');
+      if (audioBtn && audio) {
+        audioBtn.onclick = () => {
+          const next = !audio.isMusicEnabled();
+          audio.setMusicEnabled(next);
+          audioBtn.classList.toggle('is-muted', !next);
+          audioBtn.setAttribute('aria-pressed', String(next));
+          const icon = audioBtn.querySelector('i');
+          if (icon) icon.className = `fa-solid ${next ? 'fa-volume-high' : 'fa-volume-xmark'}`;
+          if (next) {
+            Promise.resolve(audio.unlock(ctrl)).then(() => {
+              audio.play('select', ctrl);
+              audio.startMapMusic(this.activeRegionId, ctrl);
+            }).catch(() => {});
+          } else {
+            audio.stopMapMusic();
+          }
+        };
+      }
+
+      const sysBtn = this.container.querySelector('#btnCampaignSystemMenu');
+      const sysPopover = this.container.querySelector('#campaignSystemMenuPopover');
+      if (sysBtn && sysPopover) {
+        sysBtn.onclick = (e) => {
+          e.stopPropagation();
+          audio?.play?.('click', ctrl);
+          const open = sysPopover.classList.toggle('is-open');
+          sysBtn.setAttribute('aria-expanded', String(open));
+        };
+      }
+
+      const sysExport = this.container.querySelector('#sysExportSave');
+      if (sysExport) {
+        sysExport.onclick = () => {
+          sysPopover?.classList?.remove?.('is-open');
+          document.getElementById('campaignSaveExport')?.click?.();
+        };
+      }
+
+      const sysImport = this.container.querySelector('#sysImportSave');
+      if (sysImport) {
+        sysImport.onclick = () => {
+          sysPopover?.classList?.remove?.('is-open');
+          document.getElementById('campaignSaveImport')?.click?.();
+        };
+      }
+
       const resetBtn = this.container.querySelector('#campaignResetBtn');
       if (resetBtn) {
         resetBtn.onclick = () => {
           if (this._travel) return;
+          sysPopover?.classList?.remove?.('is-open');
           this.onReset();
         };
       }
@@ -1635,6 +1808,17 @@
       this._cancelDrawerOpening();
       this._cancelDrawerClosing();
 
+      const audio = getGameAudio();
+      const ctrl = getAudioCtrl();
+      if (audio) {
+        Promise.resolve(audio.unlock(ctrl)).then(() => {
+          audio.play('nodeOpen', ctrl);
+          if (audio.isMusicEnabled() && !audio.isMapMusicPlaying()) {
+            audio.startMapMusic(this.activeRegionId, ctrl);
+          }
+        }).catch(() => {});
+      }
+
       const wasOpen = this.isDrawerOpen;
       this.selectedNodeId = nodeId;
       this.isDrawerOpen = true;
@@ -1864,6 +2048,15 @@
       this.announce(`Região selecionada: ${region.name}`);
       this.render();
       this._persistAvatarProgress();
+      const audio = getGameAudio();
+      const ctrl = getAudioCtrl();
+      if (audio) {
+        audio.play?.('regionChange', ctrl);
+        if (audio.isMusicEnabled() && audio.isMapMusicPlaying()) {
+          audio.startMapMusic(regionId, ctrl);
+        }
+      }
+      getGameUI()?.checkRegionMilestone?.(this.manager, regionId);
       const currentVer = this._renderVersion;
       const focusTab = () => {
         if (this._isDestroyed || this._renderVersion !== currentVer) return;
@@ -1956,7 +2149,12 @@
       this._paintTravelPoint(travel, point);
       if (travel.avatar.classList && typeof travel.avatar.classList.toggle === 'function') {
         // A pose changes per distance traveled, so feet keep pace even on longer routes.
-        travel.avatar.classList.toggle('is-step-b', Math.floor(progress * travel.totalLength / 48) % 2 === 1);
+        const stepB = Math.floor(progress * travel.totalLength / 48) % 2 === 1;
+        if (travel.lastStepB !== stepB) {
+          travel.lastStepB = stepB;
+          getGameAudio()?.play?.('step', getAudioCtrl());
+        }
+        travel.avatar.classList.toggle('is-step-b', stepB);
       }
       if (progress >= 1) {
         this._finishTravel();

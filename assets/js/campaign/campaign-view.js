@@ -1,4 +1,23 @@
 (function () {
+  const gameAudio = () => (typeof window !== 'undefined' ? window.PBACampaign?.CampaignGameAudio : null);
+  const gameUI = () => (typeof window !== 'undefined' ? window.PBACampaign?.CampaignGameUI : null);
+  const audioCtrl = () => (typeof window !== 'undefined' ? window.battleSessionController?.compositeAdapter?.audioController : null);
+  const confirmCampaignReset = (message, onAccept) => {
+    const ui = gameUI();
+    if (ui && typeof ui.confirmDialog === 'function' && typeof document !== 'undefined' && document.body?.appendChild) {
+      ui.confirmDialog({
+        title: 'Reiniciar Campanha',
+        message,
+        confirmLabel: 'Resetar campanha',
+        cancelLabel: 'Continuar jornada',
+        danger: true,
+        onConfirm: onAccept
+      });
+      return;
+    }
+    if (typeof confirm === 'function' && confirm(message)) onAccept();
+  };
+
   class CampaignView {
     constructor({ manager, coordinator, container }) { this.manager = manager; this.coordinator = coordinator; this.container = container || document.getElementById('campaignView'); this.draft = []; this.pick = []; this.pending = null; this.draftDebounceTimer = null; manager.onChange(event => {
       if (event === 'SAVE_FAILED') return;
@@ -11,7 +30,7 @@
         this.lastMasterTeam = null;
       }
       this.render();
-    }) } cap(s) { return String(s).replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) } clearDraftDebounce() { if (this.draftDebounceTimer) { clearTimeout(this.draftDebounceTimer); this.draftDebounceTimer = null; } } render() { if (!this.container) return; const d = this.manager.getState(); if (this.manager.isStarted()) { this.clearDraftDebounce(); } if (!this.manager.isStarted()) { this.postgameMap = false; if (this.mapView && typeof this.mapView.destroy === 'function') this.mapView.destroy(); return this.renderDraft(); } if (d.pendingReward) { if (this.mapView && typeof this.mapView.destroy === 'function') this.mapView.destroy(); return this.renderReward(d.pendingReward); } if (d.status === 'COMPLETED' && !this.pending && !this.postgameMap) { if (this.mapView && typeof this.mapView.destroy === 'function') this.mapView.destroy(); return this.renderComplete(); } if (this.pending) { if (this.mapView && typeof this.mapView.destroy === 'function') this.mapView.destroy(); return this.renderPicker(); } this.renderHome() } card(p, selected = false) { if (!p) return ''; const rec = p.recommendedForEndgame ? '<span class="recommended-badge" title="Recomendado para desafios finais"><i class="fa-solid fa-star"></i> Recomendado</span>' : ''; const pickIdx = Array.isArray(this.pick) ? this.pick.indexOf(p.id) : -1; const orderBadge = pickIdx === 0 ? '<span class="picker-order-badge is-leader"><i class="fa-solid fa-crown"></i> Líder</span>' : (pickIdx > 0 ? `<span class="picker-order-badge">${pickIdx + 1}º</span>` : ''); return `<button class="campaign-mon ${selected ? 'selected' : ''} ${p.recommendedForEndgame ? 'is-recommended' : ''}" data-id="${p.id}" aria-pressed="${selected}">${orderBadge}<img src="${p.sprite}" alt="${p.name}" loading="lazy"><strong>${this.cap(p.name)}</strong><span>${p.types.map(t => `<i class="type-chip type-${t}">${t}</i>`).join('')}</span><small>BST ${p.bst}</small>${rec}</button>` } renderHome() { if (typeof document !== 'undefined' && document.body) document.body.classList.remove('campaign-mobile-open'); this._activeMobileTab = 'team'; if (!this.mapView || this.mapView._isDestroyed || this.mapView.container !== this.container) { const MapViewClass = (window.PBACampaign && window.PBACampaign.CampaignMapView) || (typeof require !== 'undefined' ? require('./campaign-map-view.js').CampaignMapView : null); if (MapViewClass) { this.mapView = new MapViewClass({ manager: this.manager, container: this.container, onChallenge: ({ kind, id }) => { if (this.mapView && typeof this.mapView.destroy === 'function') this.mapView.destroy(); this.pending = { kind, id, opponentId: null }; this.pick = []; this.render() }, onReset: () => { if (confirm('Resetar somente o progresso da campanha? Seu Perfil, Meu Time e preferências serão preservados.')) this.commitCampaign(() => this.manager.reset()) } }) } } if (this.mapView) { this.mapView.container = this.container; this.mapView.render() } } renderComplete() { this.container.innerHTML = '<section class="campaign-shell"><div class="campaign-hero"><p class="eyebrow">JORNADA CONCLUÍDA</p><h2>True Ending</h2><p>Você dominou o Circuito dos Mestres e deixou sua marca.</p></div><button id="campaignReset" class="campaign-reset">Resetar campanha</button></section>'; this.container.querySelector('#campaignReset').onclick = () => { if (confirm('Resetar somente a campanha?')) this.commitCampaign(() => this.manager.reset()) } } deactivate() { if (typeof document !== 'undefined' && document.body) document.body.classList.remove('campaign-mobile-open'); this.clearDraftDebounce(); if (this.mapView && typeof this.mapView.destroy === 'function') this.mapView.destroy(); }
+    }) } cap(s) { return String(s).replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase()) } clearDraftDebounce() { if (this.draftDebounceTimer) { clearTimeout(this.draftDebounceTimer); this.draftDebounceTimer = null; } } render() { if (!this.container) return; const d = this.manager.getState(); if (this.manager.isStarted()) { this.clearDraftDebounce(); } if (!this.manager.isStarted()) { this.postgameMap = false; if (this.mapView && typeof this.mapView.destroy === 'function') this.mapView.destroy(); return this.renderDraft(); } if (d.pendingReward) { if (this.mapView && typeof this.mapView.destroy === 'function') this.mapView.destroy(); return this.renderReward(d.pendingReward); } if (d.status === 'COMPLETED' && !this.pending && !this.postgameMap) { if (this.mapView && typeof this.mapView.destroy === 'function') this.mapView.destroy(); return this.renderComplete(); } if (this.pending) { if (this.mapView && typeof this.mapView.destroy === 'function') this.mapView.destroy(); return this.renderPicker(); } this.renderHome() } card(p, selected = false) { if (!p) return ''; const rec = p.recommendedForEndgame ? '<span class="recommended-badge" title="Recomendado para desafios finais"><i class="fa-solid fa-star"></i> Recomendado</span>' : ''; const pickIdx = Array.isArray(this.pick) ? this.pick.indexOf(p.id) : -1; const orderBadge = pickIdx === 0 ? '<span class="picker-order-badge is-leader"><i class="fa-solid fa-crown"></i> Líder</span>' : (pickIdx > 0 ? `<span class="picker-order-badge">${pickIdx + 1}º</span>` : ''); return `<button class="campaign-mon ${selected ? 'selected' : ''} ${p.recommendedForEndgame ? 'is-recommended' : ''}" data-id="${p.id}" aria-pressed="${selected}">${orderBadge}<img src="${p.sprite}" alt="${p.name}" loading="lazy"><strong>${this.cap(p.name)}</strong><span>${p.types.map(t => `<i class="type-chip type-${t}">${t}</i>`).join('')}</span><small>BST ${p.bst}</small>${rec}</button>` } renderHome() { if (typeof document !== 'undefined' && document.body) document.body.classList.remove('campaign-mobile-open'); this._activeMobileTab = 'team'; if (!this.mapView || this.mapView._isDestroyed || this.mapView.container !== this.container) { const MapViewClass = (window.PBACampaign && window.PBACampaign.CampaignMapView) || (typeof require !== 'undefined' ? require('./campaign-map-view.js').CampaignMapView : null); if (MapViewClass) { this.mapView = new MapViewClass({ manager: this.manager, container: this.container, onChallenge: ({ kind, id }) => { if (this.mapView && typeof this.mapView.destroy === 'function') this.mapView.destroy(); this.pending = { kind, id, opponentId: null }; this.pick = []; this._activeDesktopPrepTab = 'team'; this.render() }, onReset: () => confirmCampaignReset('Resetar somente o progresso da campanha? Seu Perfil, Meu Time e preferências serão preservados.', () => this.commitCampaign(() => this.manager.reset())) }) } } if (this.mapView) { this.mapView.container = this.container; this.mapView.render() } } renderComplete() { this.container.innerHTML = '<section class="campaign-shell"><div class="campaign-hero"><p class="eyebrow">JORNADA CONCLUÍDA</p><h2>True Ending</h2><p>Você dominou o Circuito dos Mestres e deixou sua marca.</p></div><button id="campaignReset" class="campaign-reset">Resetar campanha</button></section>'; this.container.querySelector('#campaignReset').onclick = () => confirmCampaignReset('Resetar somente a campanha?', () => this.commitCampaign(() => this.manager.reset())); } deactivate() { if (typeof document !== 'undefined' && document.body) document.body.classList.remove('campaign-mobile-open'); this.clearDraftDebounce(); if (this.mapView && typeof this.mapView.destroy === 'function') this.mapView.destroy(); }
   }
   const api = { CampaignView }; if (typeof window !== 'undefined') { window.PBACampaign = window.PBACampaign || {}; Object.assign(window.PBACampaign, api) } if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
@@ -25,7 +44,7 @@
 })();
 
 (function () { const View = window.PBACampaign && window.PBACampaign.CampaignView; if (!View) return; const original = View.prototype.render; View.prototype.render = function () { const d = this.manager.getState(); if (d.status === 'SUPER_REWARD_PENDING' && !d.superTrainer.victorySeen) { this.container.innerHTML = '<section class="campaign-shell"><div class="campaign-hero"><p class="eyebrow">SUPER TREINADOR DERROTADO</p><h2>18 / 18 INSÍGNIAS</h2><p>VOCÊ É O CAMPEÃO DO CIRCUITO</p><button id="receiveElite" class="campaign-primary">RECEBER RECOMPENSA</button></div></section>'; this.container.querySelector('#receiveElite').onclick = () => this.commitCampaign(() => this.manager.acknowledgeSuperVictory()); return } return original.call(this) }; })();
-(function () { const View = window.PBACampaign && window.PBACampaign.CampaignView; if (!View) return; const prior = View.prototype.render; View.prototype.render = function () { const d = this.manager.getState(); if (d.status === 'SHADOW_AVAILABLE' && d.shadowTrainer.revealed && !d.shadowTrainer.revealSeen) { this.container.innerHTML = '<section class="campaign-shell shadow-reveal"><div class="campaign-hero"><p class="eyebrow">...</p><h2>ANOMALIA DETECTADA</h2><p>O DESAFIO AINDA NÃO TERMINOU</p><h2>SHADOW SUPER TRAINER</h2><button id="ackShadowReveal" class="campaign-danger">ENFRENTAR O DESAFIO FINAL</button></div></section>'; this.container.querySelector('#ackShadowReveal').onclick = () => this.commitCampaign(() => this.manager.acknowledgeShadowReveal()); return } return prior.call(this) }; View.prototype.renderComplete = function () { const d = this.manager.getState(), attempts = Object.values(d.challenges).reduce((n, x) => n + (x.attempts || 0), 0) + (d.superTrainer.attempts || 0) + (d.shadowTrainer.attempts || 0); this.container.innerHTML = `<section class="campaign-shell"><div class="campaign-hero"><p class="eyebrow">CAMPEÃO DO CIRCUITO</p><h2>CAMPANHA 100% CONCLUÍDA</h2><p>Insígnias: ${this.manager.getBadgeCount()} / 18</p><p>Mestres derrotados: ${this.manager.getBadgeCount()} / 18</p><p>Elenco final: ${this.manager.getRosterIds().length} Pokémon</p><p>Super Trainer: DERROTADO</p><p>Shadow Super Trainer: DERROTADO</p><p>Tentativas da campanha: ${attempts}</p></div><button id="campaignReset" class="campaign-reset">Resetar campanha</button></section>`; this.container.querySelector('#campaignReset').onclick = () => { if (confirm('Resetar somente a campanha?')) this.commitCampaign(() => this.manager.reset()) } } })();
+(function () { const View = window.PBACampaign && window.PBACampaign.CampaignView; if (!View) return; const prior = View.prototype.render; View.prototype.render = function () { const d = this.manager.getState(); if (d.status === 'SHADOW_AVAILABLE' && d.shadowTrainer.revealed && !d.shadowTrainer.revealSeen) { this.container.innerHTML = '<section class="campaign-shell shadow-reveal"><div class="campaign-hero"><p class="eyebrow">...</p><h2>ANOMALIA DETECTADA</h2><p>O DESAFIO AINDA NÃO TERMINOU</p><h2>SHADOW SUPER TRAINER</h2><button id="ackShadowReveal" class="campaign-danger">ENFRENTAR O DESAFIO FINAL</button></div></section>'; this.container.querySelector('#ackShadowReveal').onclick = () => this.commitCampaign(() => this.manager.acknowledgeShadowReveal()); return } return prior.call(this) }; View.prototype.renderComplete = function () { const C = window.PBACampaign, d = this.manager.getState(), attempts = Object.values(d.challenges).reduce((n, x) => n + (x.attempts || 0), 0) + (d.superTrainer.attempts || 0) + (d.shadowTrainer.attempts || 0); const typeIcons = C.TYPE_ICONS || {}; const badgesHtml = (C.MASTERS || []).map(m => `<span class="hall-of-fame-badge-orb" title="${m.badgeName} (${m.trainerName})">${typeIcons[m.type] || '🏅'}</span>`).join(''); const startersHtml = (d.startingRosterIds || []).map(id => C.byId?.(id)).filter(Boolean).map(p => `<div class="hall-of-fame-mon"><img src="${p.sprite}" alt="${this.cap(p.name)}" loading="lazy"><span>${this.cap(p.name)}</span></div>`).join(''); this.container.innerHTML = `<section class="campaign-shell campaign-hall-of-fame"><div class="campaign-hero"><p class="eyebrow">CAMPEÃO DO CIRCUITO</p><h2>CAMPANHA 100% CONCLUÍDA</h2><div class="hall-of-fame-badges" aria-label="18 Insígnias conquistadas">${badgesHtml}</div><div class="hall-of-fame-stats"><p>Insígnias: ${this.manager.getBadgeCount()} / 18</p><p>Mestres derrotados: ${this.manager.getBadgeCount()} / 18</p><p>Elenco final: ${this.manager.getRosterIds().length} Pokémon</p><p>Super Trainer: DERROTADO</p><p>Shadow Super Trainer: DERROTADO</p><p>Tentativas da campanha: ${attempts}</p></div>${startersHtml ? `<h3>Guardiões da Jornada</h3><div class="hall-of-fame-team">${startersHtml}</div>` : ''}</div><button id="campaignReset" class="campaign-reset">Resetar campanha</button></section>`; this.container.querySelector('#campaignReset').onclick = () => { const ui = window.PBACampaign?.CampaignGameUI; if (ui && typeof ui.confirmDialog === 'function' && typeof document !== 'undefined' && document.body?.appendChild) { ui.confirmDialog({ title: 'Reiniciar Campanha', message: 'Resetar somente a campanha?', confirmLabel: 'Resetar campanha', cancelLabel: 'Cancelar', danger: true, onConfirm: () => this.commitCampaign(() => this.manager.reset()) }); } else if (typeof confirm === 'function' && confirm('Resetar somente a campanha?')) { this.commitCampaign(() => this.manager.reset()); } }; } })();
 
 (function () {
   const View = window.PBACampaign && window.PBACampaign.CampaignView;
@@ -99,6 +118,7 @@
         startBtn.classList.add('is-loading');
         startBtn.disabled = true;
         startBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> ENTRANDO NA ARENA...';
+        window.PBACampaign?.CampaignGameAudio?.play?.('battleLaunch', window.battleSessionController?.compositeAdapter?.audioController);
         if (typeof document !== 'undefined') {
           const flash = document.createElement('div');
           flash.className = 'battle-launch-overlay';
@@ -155,18 +175,60 @@
   View.prototype.renderTrioPicker = function (context, { reuseMasterTeam = false, trial = false } = {}) {
     const roster = this.manager.getRoster();
     const isReady = this.pick.length === 3;
+    const prepTab = this._activeDesktopPrepTab || 'team';
     const previousTeam = reuseMasterTeam && !this.pick.length && this.lastMasterTeam?.every(id => roster.some(pokemon => pokemon.id === id && !pokemon.collectionOnly));
-    this.container.innerHTML = `<section class="campaign-shell"><button id="pickerBack" class="campaign-secondary">← Voltar</button>${context}<div class="campaign-hero picker-choice"><div class="picker-header-block"><h2 class="picker-main-title">Escolha 3 Pokémon</h2><p class="picker-subtitle"><i class="fa-solid fa-crown"></i> O primeiro selecionado será o líder.</p></div><div class="picker-counter-badge ${isReady ? 'is-ready' : ''}" role="status" aria-live="polite"><span class="counter-num">${this.pick.length}/3</span> selecionados</div></div><div class="campaign-grid draft-grid">${roster.map(p => this.card(p, this.pick.includes(p.id))).join('')}</div><div class="picker-action-bar compact-picker-dock" id="pickerActionBar"><div class="picker-dock-info"><i class="fa-solid fa-shield-halved"></i> Equipe: <strong>${this.pick.length}/3</strong></div><button id="startCampaignBattle" class="campaign-primary picker-dock-btn ${isReady ? 'ready-to-battle' : ''}" ${this.pick.length === 3 ? '' : 'disabled'}>${isReady ? '<i class="fa-solid fa-play"></i> INICIAR BATALHA' : `<i class="fa-solid fa-lock"></i> Iniciar batalha (${this.pick.length}/3)`}</button></div></section>`;
+    const slotsPreviewHtml = Array.from({ length: 3 }, (_, idx) => {
+      const id = this.pick[idx];
+      const mon = id ? (roster.find(p => p.id === id) || C.byId?.(id)) : null;
+      if (mon) {
+        return `<div class="campaign-vs-slot is-filled"><img src="${mon.sprite}" alt="${this.cap(mon.name)}" loading="lazy"><div class="campaign-vs-slot__meta"><small>${idx === 0 ? '👑 Líder' : `${idx + 1}º Slot`}</small><strong>${this.cap(mon.name)}</strong></div><button type="button" class="campaign-vs-slot__remove" data-vs-remove="${mon.id}" aria-label="Remover ${this.cap(mon.name)}">×</button></div>`;
+      }
+      return `<div class="campaign-vs-slot"><div class="campaign-vs-slot__meta"><small>${idx === 0 ? '👑 Líder' : `${idx + 1}º Slot`}</small><strong>Vazio</strong></div></div>`;
+    }).join('');
+    const prepTabsHtml = `
+      <nav class="campaign-prep-tabs" role="tablist" aria-label="Abas de preparação tática">
+        <button type="button" role="tab" class="campaign-prep-tab-btn ${prepTab === 'team' ? 'is-active' : ''}" data-prep-tab-btn="team" aria-selected="${prepTab === 'team'}"><i class="fa-solid fa-users" aria-hidden="true"></i> Equipe (${this.pick.length}/3)</button>
+        <button type="button" role="tab" class="campaign-prep-tab-btn ${prepTab === 'guide' ? 'is-active' : ''}" data-prep-tab-btn="guide" aria-selected="${prepTab === 'guide'}"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i> Olheiro & Tática</button>
+        <button type="button" role="tab" class="campaign-prep-tab-btn ${prepTab === 'moves' ? 'is-active' : ''}" data-prep-tab-btn="moves" aria-selected="${prepTab === 'moves'}"><i class="fa-solid fa-bolt" aria-hidden="true"></i> Golpes</button>
+        <button type="button" role="tab" class="campaign-prep-tab-btn ${prepTab === 'equip' ? 'is-active' : ''}" data-prep-tab-btn="equip" aria-selected="${prepTab === 'equip'}"><i class="fa-solid fa-briefcase" aria-hidden="true"></i> Equipamentos</button>
+      </nav>
+    `;
+    this.container.innerHTML = `<section class="campaign-shell" data-prep-tab="${prepTab}"><button id="pickerBack" class="campaign-secondary">← Voltar</button>${context}<div class="campaign-vs-slots" aria-label="Trio selecionado">${slotsPreviewHtml}</div>${prepTabsHtml}<div class="campaign-hero picker-choice"><div class="picker-header-block"><h2 class="picker-main-title">Escolha 3 Pokémon</h2><p class="picker-subtitle"><i class="fa-solid fa-crown"></i> O primeiro selecionado será o líder.</p></div><div class="picker-counter-badge ${isReady ? 'is-ready' : ''}" role="status" aria-live="polite"><span class="counter-num">${this.pick.length}/3</span> selecionados</div></div><div class="campaign-grid draft-grid">${roster.map(p => this.card(p, this.pick.includes(p.id))).join('')}</div><div class="picker-action-bar compact-picker-dock" id="pickerActionBar"><div class="picker-dock-info"><i class="fa-solid fa-shield-halved"></i> Equipe: <strong>${this.pick.length}/3</strong></div><button id="startCampaignBattle" class="campaign-primary picker-dock-btn ${isReady ? 'ready-to-battle' : ''}" ${this.pick.length === 3 ? '' : 'disabled'}>${isReady ? '<i class="fa-solid fa-play"></i> INICIAR BATALHA' : `<i class="fa-solid fa-lock"></i> Iniciar batalha (${this.pick.length}/3)`}</button></div></section>`;
     this.container.querySelector('#pickerBack').onclick = () => {
       if (this._launchingBattle) return;
+      window.PBACampaign?.CampaignGameAudio?.play?.('cancel', window.battleSessionController?.compositeAdapter?.audioController);
       this.pending = null;
       this.render();
     };
+    const shell = this.container.querySelector('.campaign-shell');
+    this.container.querySelectorAll('[data-prep-tab-btn]').forEach(tabBtn => {
+      tabBtn.onclick = () => {
+        const target = tabBtn.dataset.prepTabBtn;
+        this._activeDesktopPrepTab = target;
+        shell?.setAttribute?.('data-prep-tab', target);
+        this.container.querySelectorAll('[data-prep-tab-btn]').forEach(other => {
+          const active = other.dataset.prepTabBtn === target;
+          other.classList.toggle('is-active', active);
+          other.setAttribute('aria-selected', String(active));
+        });
+        window.PBACampaign?.CampaignGameAudio?.play?.('click', window.battleSessionController?.compositeAdapter?.audioController);
+      };
+    });
+    this.container.querySelectorAll('[data-vs-remove]').forEach(btn => {
+      btn.onclick = () => {
+        if (this._launchingBattle) return;
+        const id = Number(btn.dataset.vsRemove);
+        this.pick = this.pick.filter(value => value !== id);
+        window.PBACampaign?.CampaignGameAudio?.play?.('cancel', window.battleSessionController?.compositeAdapter?.audioController);
+        this.render();
+      };
+    });
     if (previousTeam) {
       this.container.querySelector('.picker-header-block')?.insertAdjacentHTML?.('beforeend', '<button id="campaignReuseTrio" class="campaign-secondary" type="button">Usar último trio</button>');
       const reuse = this.container.querySelector('#campaignReuseTrio');
       if (reuse) reuse.onclick = () => {
         this.pick = [...this.lastMasterTeam];
+        window.PBACampaign?.CampaignGameAudio?.play?.('select', window.battleSessionController?.compositeAdapter?.audioController);
         this.render();
         this.container.querySelector('#startCampaignBattle')?.focus();
       };
@@ -174,7 +236,9 @@
     this.container.querySelectorAll('.campaign-mon').forEach(button => button.onclick = () => {
       if (this._launchingBattle) return;
       const id = Number(button.dataset.id);
-      this.pick = this.pick.includes(id) ? this.pick.filter(value => value !== id) : (this.pick.length < 3 ? [...this.pick, id] : this.pick);
+      const removing = this.pick.includes(id);
+      this.pick = removing ? this.pick.filter(value => value !== id) : (this.pick.length < 3 ? [...this.pick, id] : this.pick);
+      window.PBACampaign?.CampaignGameAudio?.play?.(removing ? 'cancel' : 'select', window.battleSessionController?.compositeAdapter?.audioController);
       this.render();
       this.container.querySelector(`[data-id="${id}"]`)?.focus?.({ preventScroll: true });
     });
@@ -194,12 +258,21 @@
     const visual = reward.kind === 'MASTER' ? C.getMasterVisual(reward.challengeId) : reward.kind === 'SUPER' ? C.getSpecialTrainerVisual('SUPER') : null;
     const master = reward.kind === 'MASTER' ? this.manager.getMaster?.(reward.challengeId) : null;
     if (master) {
+      const badgeCount = this.manager.getBadgeCount();
+      const badgePct = Math.round((badgeCount / 18) * 100);
+      const badgeIcon = C.TYPE_ICONS?.[master.type] || '🏅';
+      if (this._lastCelebratedReward !== reward.challengeId) {
+        this._lastCelebratedReward = reward.challengeId;
+        window.PBACampaign?.CampaignGameAudio?.play?.('badgeFanfare', window.battleSessionController?.compositeAdapter?.audioController);
+      }
       this.container.innerHTML = `<section class="campaign-shell campaign-badge-reward" aria-labelledby="campaignBadgeTitle">
         <header class="campaign-badge-reward__ceremony">
           ${portrait(visual)}
           <div><p>${master.trainerName} reconhece sua vitória</p>
           <h2 id="campaignBadgeTitle" tabindex="-1"><i class="fa-solid fa-award" aria-hidden="true"></i> ${master.badgeName}</h2>
-          <p>${this.manager.getBadgeCount()} de 18 insígnias</p></div>
+          <p>${badgeCount} de 18 insígnias</p>
+          <div class="badge-case-progress__bar" style="margin-top:.45rem;"><span style="width:${badgePct}%"></span></div></div>
+          <div class="campaign-badge-ceremony-emblem type-${master.type}" aria-hidden="true">${badgeIcon}</div>
         </header>
         <h3>${title}</h3><p>Um dos Pokémon do Mestre pode seguir viagem com você.</p>
         <div class="campaign-grid draft-grid">${candidates.map(candidate => {
@@ -647,7 +720,11 @@ if (typeof window !== 'undefined') {
       accept.disabled = true;
       const claim = () => this.manager.claimReward(pokemonId);
       const finish = result => {
-      if (result?.ok) this.container.querySelector('#campaignJourneyDestination')?.focus?.({ preventScroll: true });
+      if (result?.ok) {
+        window.PBACampaign?.CampaignGameAudio?.play?.('recruitFanfare', window.battleSessionController?.compositeAdapter?.audioController);
+        window.PBACampaign?.CampaignGameUI?.checkRegionMilestone?.(this.manager);
+        this.container.querySelector('#campaignJourneyDestination')?.focus?.({ preventScroll: true });
+      }
       if (!result?.ok) {
         settled = false;
         accept.disabled = false;
@@ -708,7 +785,11 @@ if (typeof window !== 'undefined') {
       accept.disabled = true;
       const start = () => this.manager.start(ids);
       const finish = result => {
-      if (result?.ok) this.container.querySelector('#campaignJourneyDestination')?.focus?.({ preventScroll: true });
+      if (result?.ok) {
+        window.PBACampaign?.CampaignGameAudio?.play?.('recruitFanfare', window.battleSessionController?.compositeAdapter?.audioController);
+        window.PBACampaign?.CampaignGameUI?.checkRegionMilestone?.(this.manager);
+        this.container.querySelector('#campaignJourneyDestination')?.focus?.({ preventScroll: true });
+      }
       if (!result?.ok) {
         settled = false;
         accept.disabled = false;

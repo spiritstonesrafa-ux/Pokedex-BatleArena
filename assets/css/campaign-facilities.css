@@ -1,10 +1,52 @@
-.campaign-facilities label{display:block;margin:1rem 0;font-weight:700}
-.campaign-facilities select{display:block;width:100%;max-width:100%;min-height:44px;margin-top:.5rem;padding:.6rem;border:1px solid #7181ad;border-radius:8px;background:#142039;color:#fff;font:inherit}
-.campaign-facilities .mini-team{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.75rem}
-.campaign-facilities .mini-team figure{margin:0;padding:.75rem .25rem;text-align:center;border:1px solid #7784a852;border-radius:12px;background:#142039;color:#fff}
-.campaign-facilities .mini-team img{display:block;width:72px;height:72px;margin:auto;object-fit:contain}
-.campaign-facilities .mini-team figcaption{overflow-wrap:anywhere;font-size:.85rem}
-.campaign-facilities [data-rental][aria-pressed="true"]{background:#ffd166;color:#26231a;outline:2px solid #fff;outline-offset:2px}
-.campaign-facilities button:focus-visible,.campaign-facilities select:focus-visible{outline:3px solid #ffd166;outline-offset:3px}
-.campaign-facilities #facilityError{color:#ffb3b3}
-@media(max-width:560px){.campaign-facilities .mini-team{gap:.35rem}.campaign-facilities .mini-team img{width:60px;height:60px}.campaign-facilities [data-rental]{width:100%}}
+.campaign-facilities label { display: block; margin: 1rem 0; font-weight: 700; }
+.campaign-facilities select { display: block; width: 100%; max-width: 100%; min-height: 44px; margin-top: .5rem; padding: .6rem; border: 1px solid #7181ad; border-radius: 10px; background: #0f1930; color: #fff; font: inherit; }
+.campaign-facilities .mini-team { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; }
+.campaign-facilities .mini-team figure { margin: 0; padding: .75rem .35rem; text-align: center; border: 1px solid rgba(246, 211, 136, .28); border-radius: 14px; background: linear-gradient(160deg, #16223e, #0d1426); color: #fff; }
+.campaign-facilities .mini-team img { display: block; width: 72px; height: 72px; margin: auto; object-fit: contain; }
+.campaign-facilities .mini-team figcaption { overflow-wrap: anywhere; font-size: .85rem; font-weight: 700; margin-top: .25rem; }
+.campaign-facilities [data-rental][aria-pressed="true"] { border-color: #ffd166 !important; background: linear-gradient(145deg, rgba(255, 209, 102, .22), rgba(20, 29, 52, .95)) !important; color: #fff !important; box-shadow: 0 0 18px rgba(255, 209, 102, .28); }
+.campaign-facilities [data-rental].facility-own-btn[aria-pressed="true"] { background: #ffd166 !important; color: #26231a !important; }
+.campaign-facilities button:focus-visible, .campaign-facilities select:focus-visible { outline: 3px solid #ffd166; outline-offset: 3px; }
+.campaign-facilities #facilityError { color: #ffb3b3; font-weight: 700; }
+
+.facility-rules-meta { color: #cbd5e1; font-size: .88rem; }
+.facility-progress-pill { display: inline-block; margin: .5rem 0 .85rem; padding: .35rem .85rem; border-radius: 999px; background: rgba(246, 211, 136, .16); border: 1px solid rgba(246, 211, 136, .5); color: #ffd166; font-size: .88rem; }
+.facility-honor-badge { display: inline-block; margin: .5rem 0 0; padding: .35rem .85rem; border-radius: 10px; background: rgba(52, 211, 153, .16); border: 1px solid rgba(52, 211, 153, .45); color: #6ee7b7; font-weight: 800; }
+
+/* League 5-step Champion Ladder */
+.facility-league-ladder { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .5rem; margin-top: .5rem; }
+.facility-ladder-step { padding: .6rem .45rem; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .14); background: rgba(7, 12, 24, .75); text-align: center; display: flex; flex-direction: column; align-items: center; gap: .15rem; }
+.facility-ladder-step__icon { font-size: 1.25rem; }
+.facility-ladder-step strong { font-size: .78rem; color: #f8fafc; }
+.facility-ladder-step small { font-size: .68rem; color: #94a3b8; }
+.facility-ladder-step.is-cleared { border-color: rgba(52, 211, 153, .55); background: rgba(16, 185, 129, .14); }
+.facility-ladder-step.is-current { border-color: #ffd166; background: linear-gradient(155deg, rgba(255, 209, 102, .22), rgba(15, 23, 42, .92)); box-shadow: 0 0 16px rgba(255, 209, 102, .3); }
+.facility-ladder-step.is-upcoming { opacity: .65; }
+
+/* Tower Floor HUD */
+.facility-tower-hud { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .5rem; }
+.facility-tower-badge { padding: .5rem .85rem; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(7, 12, 24, .78); display: flex; flex-direction: column; gap: .1rem; min-width: 110px; }
+.facility-tower-badge span { font-size: .64rem; font-weight: 800; letter-spacing: .08em; color: #94a3b8; }
+.facility-tower-badge strong { font-size: 1.05rem; color: #ffd166; }
+.facility-tower-badge.is-streak { border-color: rgba(249, 115, 22, .55); background: rgba(249, 115, 22, .14); }
+.facility-tower-badge.is-streak strong { color: #fdba74; }
+
+/* Rich Rental Cards */
+.facility-rental-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .65rem; margin: .85rem 0 1rem; }
+.facility-own-btn { margin: 0 !important; min-height: 54px; }
+.facility-rental-card { margin: 0 !important; padding: .7rem .75rem !important; text-align: left !important; display: flex !important; flex-direction: column; gap: .5rem; }
+.facility-rental-card__title { font-size: .85rem; font-weight: 800; color: #ffd166; }
+.facility-rental-card__team { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .35rem; }
+.facility-rental-card__mon { display: flex; flex-direction: column; align-items: center; text-align: center; padding: .35rem .2rem; border-radius: 8px; background: rgba(6, 10, 22, .55); }
+.facility-rental-card__mon img { width: 40px; height: 40px; object-fit: contain; }
+.facility-rental-card__mon small { font-size: .7rem; font-weight: 700; color: #f1f5f9; }
+.facility-rental-card__mon em { font-style: normal; font-size: .62rem; color: #93c5fd; }
+
+.facility-run-actions, .facility-epilogue-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .75rem; }
+
+@media (max-width: 560px) {
+  .campaign-facilities .mini-team { gap: .35rem; }
+  .campaign-facilities .mini-team img { width: 60px; height: 60px; }
+  .campaign-facilities [data-rental] { width: 100%; }
+  .facility-league-ladder { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

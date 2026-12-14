@@ -65,13 +65,27 @@
       modal.setAttribute('aria-modal', 'true');
       modal.setAttribute('aria-labelledby', 'campaignEntryHeading');
 
+      const mgr = typeof window !== 'undefined' ? window.campaignManager : null;
+      const isStarted = Boolean(mgr && typeof mgr.isStarted === 'function' && mgr.isStarted());
+      const badgeCount = isStarted && typeof mgr.getBadgeCount === 'function' ? mgr.getBadgeCount() : 0;
+      const rosterCount = isStarted && typeof mgr.getRosterIds === 'function' ? mgr.getRosterIds().length : 0;
+      const progressPills = isStarted ? `
+        <div class="campaign-entry-progress-pills">
+          <span class="campaign-entry-progress-pill">🏅 ${badgeCount}/18 Insígnias</span>
+          <span class="campaign-entry-progress-pill">👥 ${rosterCount} Pokémon no elenco</span>
+        </div>
+      ` : '';
+
       modal.innerHTML = `
         <div class="campaign-entry-card" tabindex="-1">
+          <div class="campaign-entry-splash-art" aria-hidden="true"></div>
           <div class="campaign-entry-card__glow-ring" aria-hidden="true"></div>
           <div class="campaign-entry-header">
             <p class="campaign-entry-eyebrow">CIRCUITO DOS MESTRES</p>
             <h2 id="campaignEntryHeading" class="campaign-entry-title">PRONTO PARA SUA JORNADA?</h2>
           </div>
+
+          ${progressPills}
 
           <div class="campaign-entry-visual" aria-hidden="true">
             <div class="campaign-entry-device-frame">
@@ -109,7 +123,21 @@
         </div>
       `;
 
+      const triggerEntryAudio = () => {
+        if (typeof window === 'undefined') return;
+        const audio = window.PBACampaign?.CampaignGameAudio;
+        const ctrl = window.battleSessionController?.compositeAdapter?.audioController;
+        if (audio) {
+          Promise.resolve(audio.unlock(ctrl)).then(() => {
+            audio.play('select', ctrl);
+            const activeReg = window.campaignView?.mapView?.activeRegionId || 'region-1';
+            audio.startMapMusic(activeReg, ctrl);
+          }).catch(() => {});
+        }
+      };
+
       const onConfirm = () => {
+        triggerEntryAudio();
         this.markEntryPromptSeen();
         this.dismissEntryPrompt();
         this.enter();
@@ -117,6 +145,7 @@
       };
 
       const onCancel = () => {
+        triggerEntryAudio();
         this.markEntryPromptSeen();
         this.dismissEntryPrompt();
         options.onCancel?.();

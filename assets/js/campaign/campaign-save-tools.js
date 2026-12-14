@@ -45,7 +45,19 @@
       importButton.disabled = true;
       try {
         const text = await file.text();
-        if (manager.isStarted() && !window.confirm('Substituir o progresso atual pelo arquivo importado?')) return;
+        if (manager.isStarted()) {
+          const ui = C.CampaignGameUI;
+          const confirmed = (ui && typeof ui.confirmDialog === 'function' && typeof doc?.body?.appendChild === 'function')
+            ? await ui.confirmDialog({
+                title: 'Importar Save da Campanha',
+                message: 'Substituir o progresso atual pelo arquivo importado?',
+                confirmLabel: 'Substituir progresso',
+                cancelLabel: 'Cancelar',
+                danger: true
+              })
+            : window.confirm('Substituir o progresso atual pelo arquivo importado?');
+          if (!confirmed) return;
+        }
         const result = await manager.withSaveLock(() => manager.importSave(text));
         if (!result.ok) showChange(result.message || 'Este arquivo não é um save válido da campanha.', result.reason === 'SAVE_CONFLICT');
       } catch {

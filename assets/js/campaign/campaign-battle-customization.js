@@ -147,6 +147,28 @@
         return `<option value="${esc(key)}" ${isSelected ? 'selected' : ''}>${esc(cap(key))}</option>`;
       }).join('');
 
+      const supportedAbilities = new Set([
+        ...(Rules?.P7?.abilityNames || []),
+        ...(Rules?.P8?.abilityNames || []),
+        ...(Rules?.Completion?.abilityNames || [])
+      ]);
+      const naturalAbilities = Rules?.P7?.natural ? Rules.P7.natural(activeMonId) : [];
+      const currentAbility = pref.ability || (Rules?.P7?.defaultAbility ? Rules.P7.defaultAbility(activeMonId) : '');
+      const abilityOptionsHtml = naturalAbilities.map(a => {
+        const supported = supportedAbilities.has(a.name);
+        return `<option value="${esc(a.name)}" ${a.name === currentAbility ? 'selected' : ''} ${supported ? '' : 'disabled'}>${esc(cap(a.name))}${supported ? '' : ' — pendente'}</option>`;
+      }).join('') || '<option value="">Padrão da espécie</option>';
+
+      const requiredTera = Rules?.P8?.requiredTera ? Rules.P8.requiredTera(activeMonId) : null;
+      const teraTypes = (Rules?.P8?.teraTypes || ['normal']).filter(t => !requiredTera || t === requiredTera);
+      const currentTera = pref.teraType || requiredTera || mon.types?.[0] || 'normal';
+      const teraOptionsHtml = teraTypes.map(t => `<option value="${esc(t)}" ${t === currentTera ? 'selected' : ''}>${esc(cap(t))}</option>`).join('');
+
+      const specialChoices = ['none', 'dynamax', 'tera', ...(activeMonId === 10157 ? ['z'] : [])];
+      const specialLabels = { none: 'Nenhuma', dynamax: 'Dynamax', tera: 'Terastallization', z: 'Golpe Z' };
+      const currentSpecial = pref.specialMechanic || 'none';
+      const specialOptionsHtml = specialChoices.map(k => `<option value="${esc(k)}" ${k === currentSpecial ? 'selected' : ''}>${esc(specialLabels[k])}</option>`).join('');
+
       backdrop.innerHTML = `
         <div class="campaign-equipment-modal" id="campaignEquipmentModal">
           <!-- Header -->
@@ -210,6 +232,22 @@
                 <option value="" ${!currentItem ? 'selected' : ''}>Sem item</option>
                 ${allItemOptions}
               </select>
+            </div>
+
+            <!-- Complete RPG Loadout: Ability, Tera & Special Mechanic -->
+            <div class="campaign-equipment-modal__loadout-grid">
+              <div class="campaign-equipment-modal__field">
+                <label for="equipmentModalAbility">Habilidade</label>
+                <select id="equipmentModalAbility" class="campaign-equipment-modal__select">${abilityOptionsHtml}</select>
+              </div>
+              <div class="campaign-equipment-modal__field">
+                <label for="equipmentModalTera">Tipo Tera</label>
+                <select id="equipmentModalTera" class="campaign-equipment-modal__select">${teraOptionsHtml}</select>
+              </div>
+              <div class="campaign-equipment-modal__field">
+                <label for="equipmentModalSpecial">Mecânica Especial</label>
+                <select id="equipmentModalSpecial" class="campaign-equipment-modal__select">${specialOptionsHtml}</select>
+              </div>
             </div>
 
             <!-- Dynamic Effect Lore Box -->
@@ -304,19 +342,28 @@
         };
       }
 
-      // Save item
+      // Save item + loadout
       if (saveBtn) {
         const save = () => {
           const selectedItem = select.value || null;
+          const abilitySel = backdrop.querySelector('#equipmentModalAbility');
+          const teraSel = backdrop.querySelector('#equipmentModalTera');
+          const specialSel = backdrop.querySelector('#equipmentModalSpecial');
           const currentPref = view.manager.getBattlePreference(activeMonId);
+          const nextAbility = abilitySel ? abilitySel.value : currentPref.ability;
+          const nextTera = teraSel ? teraSel.value : currentPref.teraType;
+          const nextSpecial = specialSel ? specialSel.value : currentPref.specialMechanic;
           const response = view.manager.setBattlePreference(activeMonId, {
-            ability: currentPref.ability,
-            teraType: currentPref.teraType,
-            specialMechanic: currentPref.specialMechanic,
+            ability: nextAbility,
+            teraType: nextTera,
+            specialMechanic: nextSpecial,
             item: selectedItem
           });
 
           if (response.ok) {
+            if (typeof window !== 'undefined') {
+              window.PBACampaign?.CampaignGameAudio?.play?.('equip', window.battleSessionController?.compositeAdapter?.audioController);
+            }
             if (feedback) {
               feedback.className = 'campaign-equipment-modal__feedback is-success';
               feedback.innerHTML = '<i class="fa-solid fa-circle-check"></i> Equipamento salvo com sucesso!';
@@ -369,9 +416,15 @@
                 badge.innerHTML = `<i class="fa-solid ${selectedItem ? 'fa-briefcase' : 'fa-circle-minus'}"></i> ${selectedItem ? `Item: ${esc(cap(selectedItem))}` : 'Sem item'}`;
               }
 
-              // Sync desktop select if present
+              // Sync desktop selects if present
               const desktopSelect = view.container.querySelector(`[data-p7-item="${activeMonId}"]`);
               if (desktopSelect) desktopSelect.value = selectedItem || '';
+              const desktopAbility = view.container.querySelector(`[data-p7-ability="${activeMonId}"]`);
+              if (desktopAbility && nextAbility) desktopAbility.value = nextAbility;
+              const desktopTera = view.container.querySelector(`[data-p8-tera="${activeMonId}"]`);
+              if (desktopTera && nextTera) desktopTera.value = nextTera;
+              const desktopSpecial = view.container.querySelector(`[data-p8-special="${activeMonId}"]`);
+              if (desktopSpecial && nextSpecial) desktopSpecial.value = nextSpecial;
             }
           } else {
             if (feedback) {
@@ -448,6 +501,9 @@
               ...(special ? { specialMechanic: special } : {})
             });
             this.container.querySelector('#p7EquipmentError').textContent = response.ok ? 'Preparação salva.' : 'Não foi possível salvar esta preparação.';
+            if (response.ok && typeof window !== 'undefined') {
+              window.PBACampaign?.CampaignGameAudio?.play?.('equip', window.battleSessionController?.compositeAdapter?.audioController);
+            }
           };
           button.onclick = () => this.manager.withSaveLock ? this.manager.withSaveLock(save) : save();
         });

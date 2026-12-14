@@ -40,7 +40,7 @@
           const effect = move.statusEffect
             ? `Status: ${move.statusEffect === 'poison' ? 'veneno' : move.statusEffect === 'burn' ? 'queimadura' : 'paralisia'}`
             : (PowerRules?.describeMovePower?.(move) || (move.damageClass === 'status' || move.power === 0 ? 'Status' : `Poder ${move.power}`));
-          return `<label class="campaign-move-editor__option"><input type="checkbox" data-move-id="${move.id}" ${selectedMove ? 'checked' : ''}><span><strong>${escape(cap(move.name))}</strong><small>${escape(cap(move.type))} · ${effect} · ${move.accuracy === null ? 'sempre acerta' : `${move.accuracy}% precisão`} · PP ${move.pp}</small></span></label>`;
+          return `<label class="campaign-move-editor__option" data-move-type="${escape(move.type)}"><input type="checkbox" data-move-id="${move.id}" ${selectedMove ? 'checked' : ''}><span><strong>${escape(cap(move.name))} <i class="type-chip type-${escape(move.type)}">${escape(cap(move.type))}</i></strong><small>${effect} · ${move.accuracy === null ? 'sempre acerta' : `${move.accuracy}% precisão`} · PP ${move.pp}</small></span></label>`;
         }).join('');
         editor = `<div class="campaign-move-editor__form"><fieldset><legend>Golpes de ${escape(cap(pokemon.name))}</legend><p>${id===235?'Smeargle usa um golpe neste ciclo: mantenha a cópia aprendida ou selecione Sketch para aprender outro.':'Escolha de 1 a 4 golpes. A ordem em que selecionar será mantida na batalha.'}</p><div class="campaign-move-editor__options">${choices}</div></fieldset><p id="moveChoiceCount" aria-live="polite">${ids.length}/${id===235?1:4} golpes escolhidos</p><p id="moveChoiceError" class="campaign-move-editor__error" role="alert"></p><div class="campaign-move-editor__actions"><button type="button" id="saveCampaignMoves" class="campaign-primary" ${ids.length ? '' : 'disabled'}>Salvar golpes</button><button type="button" id="resetCampaignMoves" class="campaign-secondary">Restaurar padrão</button><button type="button" id="cancelCampaignMoves" class="campaign-secondary">Fechar</button></div></div>`;
       }
@@ -66,6 +66,9 @@
           } else {
             this.moveDraft = this.moveDraft.filter(value => value !== moveId);
           }
+          if (typeof window !== 'undefined') {
+            window.PBACampaign?.CampaignGameAudio?.play?.(input.checked ? 'select' : 'cancel', window.battleSessionController?.compositeAdapter?.audioController);
+          }
           this.container.querySelector('#moveChoiceError').textContent = '';
           this.container.querySelector('#moveChoiceCount').textContent = `${this.moveDraft.length}/${id===235?1:4} golpes escolhidos`;
           this.container.querySelector('#saveCampaignMoves').disabled = this.moveDraft.length === 0;
@@ -82,6 +85,9 @@
           this.editingMovePokemonId = null;
           this.moveDraft = null;
           const result = this.manager.setMovePreference(id, valid.map(move => move.id));
+          if (result?.ok !== false && typeof window !== 'undefined') {
+            window.PBACampaign?.CampaignGameAudio?.play?.('equip', window.battleSessionController?.compositeAdapter?.audioController);
+          }
           if (result?.ok === false) {
             this.editingMovePokemonId = id;
             this.moveDraft = draft;

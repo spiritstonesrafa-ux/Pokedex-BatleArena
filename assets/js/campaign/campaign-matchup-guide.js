@@ -96,7 +96,13 @@
           `<li><strong>${escape(cap(move.name))}</strong><span>${statusText[move.statusEffect] ? `${move.statusEffect === 'poison' ? 'Veneno' : move.statusEffect === 'burn' ? 'Queimadura' : 'Paralisia'} · sem dano direto · ${statusText[move.statusEffect]}` : `${escape(cap(move.type))} · ${escape(Battle.describeMovePower?.(move) || (move.damageClass==='status'?'Status':`Poder ${Number(move.power)}`))}`} · ${move.accuracy === null ? 'sempre acerta' : Number.isInteger(Number(move.accuracy)) ? `${Number(move.accuracy)}% precisão` : 'precisão não informada'}</span></li>`
         ).join('')}</ul>`
         : '';
-      return `<article class="campaign-matchup__card"><h4>${index === 0 ? '<span class="campaign-matchup__leader">LÍDER ATUAL</span> ' : ''}${escape(cap(pokemon.name))}</h4>${moveList}<p>${escape(attack)}</p><p class="campaign-matchup__risk">${escape(warning)}</p>${statusRisk}${immunity}</article>`;
+      const advPill = favorable
+        ? `<span class="campaign-matchup__pill campaign-matchup__pill--good">▲ ${times(favorable.bestAttack.multiplier)}</span> `
+        : '';
+      const riskPill = risk
+        ? `<span class="campaign-matchup__pill campaign-matchup__pill--warn">▼ ${times(risk.incoming.multiplier)}</span> `
+        : '';
+      return `<article class="campaign-matchup__card"><h4>${index === 0 ? '<span class="campaign-matchup__leader">LÍDER ATUAL</span> ' : ''}${escape(cap(pokemon.name))}</h4>${moveList}<p>${advPill}${escape(attack)}</p><p class="campaign-matchup__risk">${riskPill}${escape(warning)}</p>${statusRisk}${immunity}</article>`;
     }).join('');
     const summary = entries.length
       ? `${covered} de ${opponents.length} adversários têm fraqueza a pelo menos um golpe ofensivo conhecido da seleção.`

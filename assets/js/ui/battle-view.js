@@ -1264,8 +1264,12 @@
           const cinematic = (typeof window !== 'undefined' && window.cinematicDialogue) || null;
           if (cinematic && typeof cinematic.hasScene === 'function' && cinematic.hasScene(sceneKey, moment)) {
             this._lastCinematicResultBattleId = battleId;
+            const resultShell = this.container?.querySelector?.('.battle-result-shell');
+            resultShell?.classList?.add?.('is-awaiting-dialogue');
             cinematic.play(sceneKey, moment).catch(err => {
               console.warn('Cinematic result dialogue failed to play:', err);
+            }).finally(() => {
+              resultShell?.classList?.remove?.('is-awaiting-dialogue');
             });
           }
         }
